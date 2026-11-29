@@ -3,8 +3,9 @@
  * Guards the failure mode that npm ci cannot see: a lockfile that installs
  * cleanly but does not give you the versions package.json asks for.
  *
- * Two checks, both portable (they read what is actually installed, not the
- * lockfile bytes, which are not identical across platforms):
+ * Three checks, all portable (they read what is actually installed, or the
+ * manifests themselves, not the lockfile bytes, which are not identical
+ * across platforms):
  *
  *  1. Every exactly-pinned dependency resolves to that exact version, in the
  *     workspace that declares it AND at the hoisted root. This is the bug that
@@ -13,6 +14,11 @@
  *  2. react and react-dom agree everywhere. React throws at startup when they
  *     differ, which took out a whole test suite at collection time when a bump
  *     left the hoisted root react-dom a patch behind.
+ *
+ *  3. Every exactly-pinned root `overrides` entry agrees with the version the
+ *     workspaces pin for that package. Dependabot never edits `overrides`, so
+ *     each next bump leaves the two disagreeing and npm ci dies on a bare
+ *     "Missing: next@<old> from lock file" (PR #82).
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { globSync } from 'node:fs';
@@ -52,6 +58,34 @@ for (const manifest of manifests) {
       } else if (got.version !== range) {
         problems.push(`${rel}: ${name} pinned to ${range} but ${got.version} is installed (${got.path.slice(root.length + 1)})`);
       }
+    }
+  }
+}
+
+// 3. Every exactly-pinned entry in the root `overrides` block agrees with the
+//    version the workspaces pin for that same package. npm applies an override
+//    to the whole tree, so a root override of next@X while the apps pin next@Y
+//    makes the ideal tree unsatisfiable against a lockfile built for Y, and
+//    `npm ci` aborts with a bare "Missing: next@X from lock file". Dependabot
+//    only ever edits the workspace manifests, never `overrides`, so every next
+//    bump desyncs this pair until the override is bumped by hand (that is what
+//    took PR #82 red). Worse, the break is npm-version dependent: npm 10.9 and
+//    11.13 install it happily, npm 11.19 (what Node 24 ships, so what CI runs)
+//    refuses. Checking it here names the problem instead.
+const rootPkg = read(join(root, 'package.json'));
+for (const [name, pinned] of Object.entries(rootPkg.overrides ?? {})) {
+  if (typeof pinned !== 'string' || !EXACT.test(pinned)) continue;
+  for (const manifest of manifests) {
+    if (manifest === join(root, 'package.json')) continue;
+    const pkg = read(manifest);
+    const rel = manifest.slice(root.length + 1);
+    for (const section of ['dependencies', 'devDependencies']) {
+      const range = pkg[section]?.[name];
+      if (!range || !EXACT.test(range) || range === pinned) continue;
+      problems.push(
+        `package.json: overrides.${name} is pinned to ${pinned} but ${rel} pins ${name} to ${range} — ` +
+        `bump both together or npm ci fails with "Missing: ${name}@${pinned} from lock file"`
+      );
     }
   }
 }
