@@ -1,6 +1,7 @@
 <?php
 require_once 'config.php';
 require_once 'auth/middleware.php';
+require_once 'lib/anthropic.php';
 requireAuth();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -42,8 +43,10 @@ if ($findCard) {
         . "If you cannot find the card in the image, return {\"x\":null}";
 
     $payload = [
-        'model'      => 'claude-sonnet-4-6',
-        'max_tokens' => 256,
+        'model'      => ANTHROPIC_MODEL_VISION,
+        // Room for thinking plus the one-line JSON box
+        'max_tokens' => 2048,
+        'output_config' => ['effort' => 'low'],
         'messages'   => [
             [
                 'role'    => 'user',
@@ -91,7 +94,7 @@ if ($findCard) {
         sendJSON(['crop' => null]);
     }
 
-    $text = $data['content'][0]['text'] ?? '';
+    $text = anthropicText($data);
     $crop = null;
     if (preg_match('/\{[^}]+\}/s', $text, $matches)) {
         $parsed = json_decode($matches[0], true);
@@ -155,8 +158,10 @@ Format: [{"name":"exact text you read","proxy":false},{"name":"another card","pr
 PROMPT;
 
 $payload = [
-    'model'      => 'claude-sonnet-4-6',
-    'max_tokens' => 2048,
+    'model'      => ANTHROPIC_MODEL_VISION,
+    // Room for thinking plus the JSON array of names
+    'max_tokens' => 8192,
+    'output_config' => ['effort' => 'low'],
     'system'     => 'You are a pure OCR (optical character recognition) system. Your entire function is to read printed text from images exactly as the characters appear. You do not recognize objects, artwork, brands, or game content. You have no knowledge of Magic: The Gathering or any other game. You only see and output literal text characters. You never infer, guess, or fill in text you cannot directly see in the image.',
     'messages'   => [
         [
@@ -208,7 +213,7 @@ if ($httpCode !== 200) {
     sendError('Vision API error: ' . $errMsg, 502);
 }
 
-$text = $data['content'][0]['text'] ?? '';
+$text = anthropicText($data);
 
 // Extract the JSON array from the response text
 $decoded = null;

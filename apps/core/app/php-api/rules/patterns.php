@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__DIR__) . '/config.php';
 require_once dirname(__DIR__) . '/auth/middleware.php';
+require_once dirname(__DIR__) . '/lib/anthropic.php';
 requireAuth();
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -13,8 +14,10 @@ function generateSuggestedQuestions(string $patternId, string $name, string $con
     $excerpt = mb_substr($content, 0, 600);
 
     $payload = json_encode([
-        'model'      => 'claude-haiku-4-5-20251001',
-        'max_tokens' => 200,
+        'model'      => ANTHROPIC_MODEL_RULES,
+        // Room for thinking plus the short JSON array
+        'max_tokens' => 1024,
+        'output_config' => ['effort' => 'low'],
         'system'     => 'You are an MTG rules expert. Given a rules interaction pattern, output ONLY a JSON array of exactly 3 short, natural questions (under 10 words each) that a player might ask which this pattern answers. No explanation, no markdown — just the JSON array.',
         'messages'   => [[
             'role'    => 'user',
@@ -41,7 +44,7 @@ function generateSuggestedQuestions(string $patternId, string $name, string $con
     if ($httpCode !== 200 || !$response) return null;
 
     $data = json_decode($response, true);
-    $text = trim($data['content'][0]['text'] ?? '');
+    $text = trim(anthropicText($data));
 
     // Validate it's a JSON array
     $questions = json_decode($text, true);

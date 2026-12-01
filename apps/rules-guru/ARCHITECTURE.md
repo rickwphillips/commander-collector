@@ -77,7 +77,7 @@ The `claude` CLI needs authentication for non-interactive use. When called from 
                      │ HTTPS to api.anthropic.com
                      ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ Anthropic API (claude-haiku-4-5-20251001)                   │
+│ Anthropic API (claude-haiku-5-5)                            │
 │   - Receives messages + tool definitions                     │
 │   - Returns tool_use blocks                                  │
 │   - PHP executes tools and sends results back                │

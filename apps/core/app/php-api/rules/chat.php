@@ -7,6 +7,7 @@ if (!defined('MCP_TIMEOUT_SECONDS')) {
 }
 require_once dirname(__DIR__) . '/lib/mcp-client.php';
 require_once dirname(__DIR__) . '/lib/card-classify.php';
+require_once dirname(__DIR__) . '/lib/anthropic.php';
 requireAuth();
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -911,7 +912,7 @@ function executeTool(string $name, array $input): string {
             INSERT INTO rules_ai_corrections (id, conversation_id, qa_log_id, severity, correction, assumptions, model)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$correctionId, $conversationId, $qaId, $severity, $correctionNote, $assumptions, 'claude-haiku-4-5-20251001']);
+        $stmt->execute([$correctionId, $conversationId, $qaId, $severity, $correctionNote, $assumptions, ANTHROPIC_MODEL_RULES]);
 
         return json_encode(['logged' => true, 'correction_id' => $correctionId, 'qa_log_id' => $qaId]);
     }
@@ -952,8 +953,9 @@ if ($useLocalClaude) {
     
     // Call claude CLI with --bare (uses ANTHROPIC_API_KEY) and MCP config
     $cmd = sprintf(
-        'claude --print --bare --mcp-config %s --model claude-haiku-4-5-20251001 < %s 2>&1',
+        'claude --print --bare --mcp-config %s --model %s < %s 2>&1',
         escapeshellarg($mcpConfig),
+        escapeshellarg(ANTHROPIC_MODEL_RULES),
         escapeshellarg($tmpPrompt)
     );
     
@@ -975,8 +977,10 @@ if ($useLocalClaude) {
         $iter++;
 
         $payload = [
-            'model'      => 'claude-haiku-4-5-20251001',
-            'max_tokens' => 4096,
+            'model'      => ANTHROPIC_MODEL_RULES,
+            // Thinking counts toward max_tokens; high effort for strict rule-following
+            'max_tokens' => 8192,
+            'output_config' => ['effort' => 'high'],
             'system'     => $systemPrompt,
             'tools'      => $tools,
             'messages'   => $messages,
@@ -1013,11 +1017,11 @@ if ($useLocalClaude) {
     $stopReason  = $response['stop_reason'] ?? 'end_turn';
     $content     = $response['content']     ?? [];
 
-    // Collect text from this turn
-    foreach ($content as $block) {
-        if ($block['type'] === 'text') {
-            $assistantContent .= $block['text'];
-        }
+    // Collect text from this turn (thinking blocks stay in $content and are replayed unchanged)
+    $assistantContent .= anthropicText($content);
+
+    if ($stopReason === 'refusal' || $stopReason === 'max_tokens') {
+        error_log("[rules/chat.php] Turn ended with stop_reason=$stopReason on iter $iter");
     }
 
     // If no tool use, we're done
@@ -1115,7 +1119,7 @@ if ($assistantContent) {
         $crRefs,
         $cardsJson,
         $pendingPattern ? ($pendingPattern['pattern_id'] ?? null) : null,
-        'claude-haiku-4-5-20251001',
+        ANTHROPIC_MODEL_RULES,
         !empty($gameContext['players']) ? 1 : 0,
     ]);
 }

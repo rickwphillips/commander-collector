@@ -27,6 +27,7 @@ $allowed = [
 
     // Shared includes, not routable endpoints.
     'config.php'             => 'shared include; guards its own CLI use',
+    'lib/anthropic.php'      => 'include',
     'lib/card-classify.php'  => 'include',
     'lib/card-count.php'     => 'include',
     'lib/game-log-buffer.php' => 'include',
