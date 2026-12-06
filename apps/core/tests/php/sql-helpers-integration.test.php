@@ -14,7 +14,17 @@ $failed = 0;
 $errors = [];
 
 // ── Mint a dev JWT ──────────────────────────────────────────────────────────
-require '/Users/rickphillips/auth_secrets_dev.php';
+// Absolute path to one developer's home directory by default, which made these
+// suites unrunnable for anyone else (including CI) with a fatal require error
+// rather than a skip. AUTH_SECRETS_DEV overrides it; the old path stays the
+// default so nothing changes on the machine that has it.
+$authSecrets = getenv('AUTH_SECRETS_DEV') ?: '/Users/rickphillips/auth_secrets_dev.php';
+if (!file_exists($authSecrets)) {
+    fwrite(STDERR, "SKIP: dev auth secrets not found at $authSecrets.\n"
+        . "      Set AUTH_SECRETS_DEV=/path/to/auth_secrets_dev.php to run this suite.\n");
+    exit(0);
+}
+require $authSecrets;
 
 function mintToken(): string {
     $header  = rtrim(strtr(base64_encode(json_encode(['alg' => 'HS256', 'typ' => 'JWT'])), '+/', '-_'), '=');
