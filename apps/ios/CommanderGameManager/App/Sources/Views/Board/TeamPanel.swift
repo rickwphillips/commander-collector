@@ -51,6 +51,9 @@ struct TeamPanel: View {
     private var timer: TimerTokens { TimerTokens(elapsed: isActive ? elapsedSeconds : 0, total: state.turnTimerSeconds, isActive: isActive && turnIndicatorOn) }
     private var teamName: String { Teams.name(teamNumber, teamNames: state.teamNames) }
     private var hasCustomName: Bool { Teams.hasCustomName(teamNumber, teamNames: state.teamNames) }
+    /// A named team is one unit: its heads go by their commanders, as in 1v1 2HG, and no player is listed.
+    private var headsByCommander: Bool { state.isOneVsOneTwoHeadedGiant || hasCustomName }
+    private func headLabel(_ idx: Int) -> String { headsByCommander ? state.players[idx].commander.name : state.headName(idx) }
     /// A phone has checked in for the team's primary seat within the last 20 s (web rule; one dropped 9 s heartbeat tolerated).
     private var remoteConnected: Bool {
         guard let ts = state.remoteCheckins?[state.players[primary].position.rawValue] else { return false }
@@ -219,14 +222,14 @@ struct TeamPanel: View {
             if !trailing { CommanderArt(name: p.commander.name, height: sz.art).onTapGesture { overlay = .preview(name: p.commander.name) } }
             VStack(alignment: trailing ? .trailing : .leading, spacing: 0) {
                 HStack(spacing: 4) {
-                    Text(state.headName(idx)).font(.system(size: sz.name, weight: .bold)).foregroundStyle(teamColor).lineLimit(1)
+                    Text(headLabel(idx)).font(.system(size: sz.name, weight: .bold)).foregroundStyle(teamColor).lineLimit(1)
                     XpBadge(experience: p.experience)
                     ForEach([(p.commander.name, p.commanderTax), (p.partner?.name ?? "", p.partnerCommanderTax)].filter { $0.1 > 0 && !$0.0.isEmpty }, id: \.0) { m in
                         TaxMedallion(tax: m.1, size: 20).onTapGesture { overlay = .rules(title: "Commander tax", text: RulesText.commanderTax(name: m.0, tax: m.1)) }
                     }
                 }
-                // 1v1 2HG heads the line with the commander, so it is not repeated here.
-                Text(state.isOneVsOneTwoHeadedGiant
+                // When the commander heads the line (1v1 2HG, or a named team), it is not repeated here.
+                Text(headsByCommander
                      ? "\(p.deckName)\(p.partner.map { " · \($0.name)" } ?? "")"
                      : "\(p.deckName) · \(p.commander.name)\(p.partner.map { " / \($0.name)" } ?? "")").font(.system(size: sz.deck)).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -354,7 +357,7 @@ struct TeamPanel: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
                             // A commander name (1v1 2HG) is longer than a player's: let it shrink before it is cut off.
-                            Text(state.headName(m)).font(.system(size: sz.name, weight: .bold)).foregroundStyle(teamColor).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(headLabel(m)).font(.system(size: sz.name, weight: .bold)).foregroundStyle(teamColor).lineLimit(1).minimumScaleFactor(0.7)
                             taxStepper(m, partner: false, value: p.commanderTax, sz: sz)
                             if p.partner != nil { taxStepper(m, partner: true, value: p.partnerCommanderTax, sz: sz) }
                         }
