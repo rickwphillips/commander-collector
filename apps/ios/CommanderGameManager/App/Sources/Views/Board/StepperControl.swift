@@ -83,6 +83,8 @@ struct StepperSize {
 /// value to open the focus modal through `overlay`.
 struct StepperControl<Label: View>: View {
     let value: Int
+    /// Shown in place of the number (speed reads "MAX" at 4), in the same slot.
+    var valueText: String? = nil
     var color: Color = .primary
     var max: Int? = nil
     var reserveMax = false
@@ -109,10 +111,11 @@ struct StepperControl<Label: View>: View {
             label()
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !compact { StepButton(symbol: "minus", size: size, disabled: disableDec, id: identifier.map { "\($0)-dec" }) { onChange($0 ? -5 : -1) } }
-            Text("\(value)")
+            Text(valueText ?? "\(value)")
                 .font(.system(size: compact ? size.valueFont * 1.15 : size.valueFont, weight: .bold).monospacedDigit())
                 .foregroundStyle(color)
-                .frame(minWidth: compact ? size.valueWidth * 1.6 : size.valueWidth, minHeight: compact ? size.buttonHeight : 0)
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .frame(minWidth: compact ? size.valueWidth * 1.6 : size.valueWidth, maxWidth: valueText == nil ? nil : (compact ? size.valueWidth * 1.6 : size.valueWidth), minHeight: compact ? size.buttonHeight : 0)
                 .background { if compact { RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)) } }
                 .blur(radius: valueBlur)
                 .contentTransition(.numericText(value: Double(value)))
@@ -122,7 +125,10 @@ struct StepperControl<Label: View>: View {
                 .onTapGesture { if let focus { overlay = .focus(focus) } }
             if !compact { StepButton(symbol: "plus", size: size, disabled: false, id: identifier.map { "\($0)-inc" }) { onChange($0 ? 5 : 1) } }
             if let max {
-                Text("/\(max)").font(.system(size: size.labelFont)).foregroundStyle(.secondary).fixedSize().layoutPriority(1)
+                // Same slot as the reserved blank, so a one-digit max ("/4")
+                // does not pull its row's buttons out of line with the rest.
+                Text("/00").font(.system(size: size.labelFont)).hidden().fixedSize().layoutPriority(1)
+                    .overlay(alignment: .leading) { Text("/\(max)").font(.system(size: size.labelFont)).foregroundStyle(.secondary).fixedSize() }
             } else if reserveMax {
                 Text("/00").font(.system(size: size.labelFont)).hidden().fixedSize()
             }
@@ -189,6 +195,8 @@ struct StepButton: View {
 struct FocusModal: View {
     let title: String
     let value: Int
+    /// Shown in place of the number (speed reads "MAX" at 4).
+    var valueText: String? = nil
     var color: Color = .primary
     var disableDec = false
     let onChange: (Int) -> Void
@@ -207,7 +215,7 @@ struct FocusModal: View {
                 }
                 HStack(spacing: 14) {
                     bigButton("minus", disabled: disableDec) { SoundService.shared.playClick(); onChange(-1) }.accessibilityIdentifier("focus-dec")
-                    Text("\(value)")
+                    Text(valueText ?? "\(value)")
                         .font(.system(size: compact ? 44 : 64, weight: .black).monospacedDigit())
                         .foregroundStyle(color)
                         .frame(minWidth: 90)

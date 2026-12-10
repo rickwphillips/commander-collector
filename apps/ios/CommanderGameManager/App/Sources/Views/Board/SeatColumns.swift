@@ -295,7 +295,9 @@ struct PlayerStatusBadges: View {
                 HStack(spacing: 2) { CounterGlyph(kind: .xp, size: size); Text("\(player.experience)").font(.system(size: size, weight: .heavy)).foregroundStyle(Theme.gold) }
             }
             if player.speedValue > 0 {
-                HStack(spacing: 2) { CounterGlyph(kind: .speed, size: size, speed: player.speedValue); Text(player.hasMaxSpeed ? "MAX!" : "\(player.speedValue)").font(.system(size: size, weight: .heavy)).foregroundStyle(Theme.speedRed) }
+                // No number: the gauge's lit segments and needle are the
+                // reading, and at max speed the header's chequered flag.
+                if player.hasMaxSpeed { MaxSpeedGlyph().frame(width: size * 1.2, height: size * 1.2) } else { CounterGlyph(kind: .speed, size: size, speed: player.speedValue) }
             }
     }
 }
@@ -333,7 +335,7 @@ struct CountersColumn: View {
                             }
                             chip(CounterGlyph(kind: .energy, size: sizes.source * 1.3), value: p.energy, color: p.energy > 0 ? Theme.energyCyan : .secondary, focus: .energy)
                             chip(CounterGlyph(kind: .xp, size: sizes.source * 1.3), value: p.experience, color: p.experience > 0 ? Theme.gold : .secondary, focus: .experience)
-                            chip(CounterGlyph(kind: .speed, size: sizes.source * 1.3, speed: p.speedValue), value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, focus: .speed, max: PlayerState.maxSpeed)
+                            chip(CounterGlyph(kind: .speed, size: sizes.source * 1.3, speed: p.speedValue), value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, focus: .speed, max: PlayerState.maxSpeed, valueText: p.speedValueText)
                             chip(CounterGlyph(kind: .poison, size: sizes.source * 1.3, poison: p.poison, poisonDanger: poisonLethal), value: p.poison,
                                  color: p.poison >= poisonLethal ? Theme.danger : p.poison > 0 ? Theme.poisonGreen : .secondary, focus: .poison, max: poisonLethal)
                         }
@@ -356,7 +358,7 @@ struct CountersColumn: View {
                             row("Experience", glyph: CounterGlyph(kind: .xp, size: sizes.source), value: p.experience, color: p.experience > 0 ? Theme.gold : .secondary, focus: .experience, xpGlow: true) {
                                 session.dispatch(.experienceChange(playerIdx: idx, delta: $0))
                             }
-                            row(p.speedLabel, glyph: CounterGlyph(kind: .speed, size: sizes.source, speed: p.speedValue), value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, focus: .speed, max: PlayerState.maxSpeed, glow: p.hasMaxSpeed ? Theme.speedRed : nil) {
+                            row(p.speedLabel, glyph: CounterGlyph(kind: .speed, size: sizes.source, speed: p.speedValue), value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, focus: .speed, max: PlayerState.maxSpeed, glow: p.hasMaxSpeed ? Theme.speedRed : nil, valueText: p.speedValueText) {
                                 session.dispatch(.speedChange(playerIdx: idx, delta: $0))
                             }
                             row("Poison", glyph: CounterGlyph(kind: .poison, size: sizes.source, poison: p.poison, poisonDanger: poisonLethal), value: p.poison,
@@ -373,10 +375,10 @@ struct CountersColumn: View {
     }
 
     /// One counter as a tappable chip; the tap opens its focus modal.
-    private func chip(_ glyph: CounterGlyph, value: Int, color: Color, focus: FocusTarget, max: Int? = nil) -> some View {
+    private func chip(_ glyph: CounterGlyph, value: Int, color: Color, focus: FocusTarget, max: Int? = nil, valueText: String? = nil) -> some View {
         HStack(spacing: 8) {
             glyph
-            Text("\(value)")
+            Text(valueText ?? "\(value)")
                 .font(.system(size: sizes.value * 1.35, weight: .bold).monospacedDigit())
                 .foregroundStyle(color)
                 .blur(radius: blur)
@@ -391,8 +393,8 @@ struct CountersColumn: View {
         .onTapGesture { overlay = .focus(focus) }
     }
 
-    private func row(_ label: String, glyph: CounterGlyph, value: Int, color: Color, focus: FocusTarget, max: Int? = nil, pulse: Bool = false, xpGlow: Bool = false, glow: Color? = nil, onChange: @escaping (Int) -> Void) -> some View {
-        StepperControl(value: value, color: color, max: max, reserveMax: max == nil, glass: glass, size: sizes.stepper, valueBlur: blur, focus: focus, identifier: "s\(idx)-\(focus.id)", overlay: $overlay, onChange: onChange) {
+    private func row(_ label: String, glyph: CounterGlyph, value: Int, color: Color, focus: FocusTarget, max: Int? = nil, pulse: Bool = false, xpGlow: Bool = false, glow: Color? = nil, valueText: String? = nil, onChange: @escaping (Int) -> Void) -> some View {
+        StepperControl(value: value, valueText: valueText, color: color, max: max, reserveMax: max == nil, glass: glass, size: sizes.stepper, valueBlur: blur, focus: focus, identifier: "s\(idx)-\(focus.id)", overlay: $overlay, onChange: onChange) {
             HStack(spacing: 4) {
                 glyph
                 Text(label).font(.system(size: sizes.label)).foregroundStyle(.secondary).lineLimit(label.count > 14 ? 2 : 1).minimumScaleFactor(0.6).lineSpacing(-2)
@@ -430,7 +432,7 @@ struct CountersColumn: View {
         if p.partner != nil, p.partnerCommanderTax > 0 { items.append(("ptax", AnyView(TaxMedallion(tax: p.partnerCommanderTax, size: 16)), "\(p.partnerCommanderTax)", .secondary)) }
         if p.energy > 0 { items.append(("energy", AnyView(CounterGlyph(kind: .energy, size: 14)), "\(p.energy)", Theme.energyCyan)) }
         if p.experience > 0 { items.append(("xp", AnyView(CounterGlyph(kind: .xp, size: 14)), "\(p.experience)", Theme.gold)) }
-        if p.speedValue > 0 { items.append(("speed", AnyView(CounterGlyph(kind: .speed, size: 12, speed: p.speedValue)), p.hasMaxSpeed ? "MAX!" : "\(p.speedValue)", Theme.speedRed)) }
+        if p.speedValue > 0 { items.append(("speed", AnyView(CounterGlyph(kind: .speed, size: 12, speed: p.speedValue)), p.speedValueText ?? "\(p.speedValue)", Theme.speedRed)) }
         if p.poison > 0 { items.append(("poison", AnyView(CounterGlyph(kind: .poison, size: 11, poison: p.poison, poisonDanger: poisonLethal)), "\(p.poison)", p.poison >= poisonLethal ? Theme.danger : Theme.poisonGreen)) }
         return items
     }

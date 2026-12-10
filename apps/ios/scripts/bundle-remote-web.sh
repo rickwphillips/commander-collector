@@ -21,7 +21,7 @@ rm -rf "$DEST"
 mkdir -p "$DEST/game-manager/remote" "$DEST/_next"
 cp "$OUT/game-manager/remote/index.html" "$DEST/game-manager/remote/"
 cp -R "$OUT/_next/static" "$DEST/_next/static"
-for f in symbols audio dungeon.jpg card-not-found.webp card-not-found-small.webp favicon.ico; do
+for f in symbols audio dungeon.jpg parchment.png card-not-found.webp card-not-found-small.webp favicon.ico; do
   [ -e "$OUT/$f" ] && cp -R "$OUT/$f" "$DEST/"
 done
 echo "RemoteWeb: $(du -sh "$DEST" | cut -f1) from $OUT"

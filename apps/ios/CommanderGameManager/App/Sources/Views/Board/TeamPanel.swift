@@ -47,7 +47,9 @@ struct TeamPanel: View {
     private var poisonProgress: Double { min(Double(poison) / 15, 1) }
     private var lifeColor: Color? { Theme.lifeColor(life, startingLife: state.startingLife) }
     private var threat: ThreatSource? { ThreatSource.compute(targetIdx: primary, state: state, tiebreakSource: session.lastCmdDmgSource[primary]) }
-    private var glassActive: Bool { cityBlessingVisible || members.contains { state.players[$0].hasInitiative } || poisonProgress >= 0.6 }
+    /// Opposing players' enduring stories, shown as parchments on this panel.
+    private var storyCommanders: [String] { state.players.indices.filter { !members.contains($0) && state.players[$0].enduringStory }.map { state.players[$0].commander.name } }
+    private var glassActive: Bool { cityBlessingVisible || members.contains { state.players[$0].hasInitiative } || poisonProgress >= 0.6 || storyCommanders.count >= StoryParchments.glassAt }
     private var timer: TimerTokens { TimerTokens(elapsed: isActive ? elapsedSeconds : 0, total: state.turnTimerSeconds, isActive: isActive && turnIndicatorOn) }
     private var teamName: String { Teams.name(teamNumber, teamNames: state.teamNames) }
     private var hasCustomName: Bool { Teams.hasCustomName(teamNumber, teamNames: state.teamNames) }
@@ -72,7 +74,7 @@ struct TeamPanel: View {
                 TeamBackdrop(names: members.map { state.players[$0].commander.name }, revealDelays: backdropDelays, flash: backdropFlash)
                 if settings.animationsEnabled {
                     if members.contains(where: { state.players[$0].hasInitiative }) { InitiativeTorch().transition(.opacity) }
-                    if members.contains(where: { state.players[$0].enduringStory }) { EnduringStory().transition(.opacity) }
+                    StoryParchments(commanders: storyCommanders)
                     PoisonOverlay(poison: poison, progress: poisonProgress).transition(.opacity)
                     if cityBlessingVisible { CityBlessing(exiting: cityBlessingExiting, commanders: members.flatMap { [state.players[$0].commander.name] + (state.players[$0].partner.map { [$0.name] } ?? []) }, threat: threat).transition(.opacity) }
                 }
@@ -369,7 +371,7 @@ struct TeamPanel: View {
                             StepperControl(value: p.experience, color: p.experience > 0 ? Theme.gold : .secondary, glass: glassActive, size: .compact, focus: .memberExperience(idx: m), overlay: $overlay,
                                            onChange: { session.dispatch(.experienceChange(playerIdx: m, delta: $0)) }) { CounterGlyph(kind: .xp, size: sz.label) }
                                 .fixedSize()
-                            StepperControl(value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, glass: glassActive, size: .compact, focus: .memberSpeed(idx: m), overlay: $overlay,
+                            StepperControl(value: p.speedValue, valueText: p.speedValueText, color: p.speedValue > 0 ? Theme.speedRed : .secondary, glass: glassActive, size: .compact, focus: .memberSpeed(idx: m), overlay: $overlay,
                                            onChange: { session.dispatch(.speedChange(playerIdx: m, delta: $0)) }) {
                                 CounterGlyph(kind: .speed, size: sz.label, speed: p.speedValue)
                             }
@@ -513,7 +515,7 @@ struct TeamPanel: View {
         case .memberExperience(let m):
             FocusModal(title: "\(state.headName(m)): Experience", value: state.players[m].experience, color: Theme.gold, onChange: { session.dispatch(.experienceChange(playerIdx: m, delta: $0)) }, onClose: close)
         case .memberSpeed(let m):
-            FocusModal(title: "\(state.headName(m)): \(state.players[m].speedLabel)", value: state.players[m].speedValue, color: Theme.speedRed, onChange: { session.dispatch(.speedChange(playerIdx: m, delta: $0)) }, onClose: close)
+            FocusModal(title: "\(state.headName(m)): \(state.players[m].speedLabel)", value: state.players[m].speedValue, valueText: state.players[m].speedValueText, color: Theme.speedRed, onChange: { session.dispatch(.speedChange(playerIdx: m, delta: $0)) }, onClose: close)
         case .memberTax(let m, let partner):
             let p = state.players[m]
             FocusModal(title: partner ? (p.partner?.name ?? "Partner") : "\(p.playerName): Commander Tax", value: partner ? p.partnerCommanderTax : p.commanderTax, color: .orange,

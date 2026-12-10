@@ -120,6 +120,8 @@ export interface StepperControlProps {
   valueClassName?: string;
   /** Extra sx merged onto the inline value (poison blur, XP shimmer, etc.). */
   valueSx?: SxProps<Theme>;
+  /** Shown in place of the number (speed reads "MAX" at 4), in the same slot. */
+  valueText?: string;
   /**
    * Custom inline value element (e.g. a <LifeTotal>). Replaces the default
    * value Typography in 'row' layout; tapping it still opens the focus modal,
@@ -178,6 +180,7 @@ export function StepperControl({
   labelClassName,
   valueClassName,
   valueSx,
+  valueText,
   valueNode,
   max,
   maxFont,
@@ -294,7 +297,7 @@ export function StepperControl({
         ...valueSx,
       }}
     >
-      {value}
+      {valueText ? <Box component="span" sx={{ fontSize: '0.6em', letterSpacing: 0 }}>{valueText}</Box> : value}
     </Typography>
   );
 
@@ -308,6 +311,9 @@ export function StepperControl({
       sx={{ fontSize: maxFont ?? sz.valueFont, color: 'text.secondary', whiteSpace: 'nowrap', lineHeight: 1, flexShrink: 0, ...maxSx }}
     >
       /{max}
+      {/* A one-digit max ("/4") is padded to the two-digit slot the other rows
+          use, so its − value + columns stay in line with theirs. */}
+      {String(max).length < 2 && <span aria-hidden style={{ visibility: 'hidden' }}>0</span>}
     </Typography>
   ) : reserveMax ? (
     // Invisible placeholder the width of a "/NN" denominator so rows WITHOUT a max
@@ -331,6 +337,7 @@ export function StepperControl({
       onClose={() => setModalOpen(false)}
       label={label}
       value={value}
+      valueText={valueText}
       color={color}
       onDec={onDec}
       onInc={onInc}

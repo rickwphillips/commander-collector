@@ -46,7 +46,9 @@ struct SeatPanel: View {
     private var isWarning: Bool { player.life <= 0 || isPoisoned || isCmdDmgHigh }
     private var lifeColor: Color? { Theme.lifeColor(player.life, startingLife: state.startingLife) }
     private var threat: ThreatSource? { ThreatSource.compute(targetIdx: idx, state: state, tiebreakSource: session.lastCmdDmgSource[idx]) }
-    private var glassActive: Bool { cityBlessingVisible || player.hasInitiative || poisonProgress >= 0.6 }
+    /// Other players' enduring stories, shown as parchments on this seat.
+    private var storyCommanders: [String] { state.players.indices.filter { $0 != idx && state.players[$0].enduringStory }.map { state.players[$0].commander.name } }
+    private var glassActive: Bool { cityBlessingVisible || player.hasInitiative || poisonProgress >= 0.6 || storyCommanders.count >= StoryParchments.glassAt }
     private var timer: TimerTokens { TimerTokens(elapsed: isActive ? elapsedSeconds : 0, total: state.turnTimerSeconds, isActive: isActive && turnIndicatorOn) }
     private var energyGlow: Double { player.energy > 0 ? min(Double(player.energy) / 8, 1) : 0 }
     private var opponents: [Int] { state.players.indices.filter { $0 != idx } }
@@ -66,7 +68,7 @@ struct SeatPanel: View {
                 // Motion on inserts them fresh, so each starts over.
                 if motion {
                     if player.hasInitiative { InitiativeTorch().transition(.opacity) }
-                    if player.enduringStory { EnduringStory().transition(.opacity) }
+                    StoryParchments(commanders: storyCommanders)
                     PoisonOverlay(poison: player.poison, progress: poisonProgress).transition(.opacity)
                     // The scene sits behind the controls, like the web, so no
                     // flag or firework crosses a button.
@@ -423,7 +425,7 @@ struct SeatPanel: View {
         case .experience:
             FocusModal(title: "Experience", value: player.experience, color: player.experience > 0 ? Theme.gold : .primary, onChange: { session.dispatch(.experienceChange(playerIdx: idx, delta: $0)) }, onClose: close)
         case .speed:
-            FocusModal(title: player.speedLabel, value: player.speedValue, color: player.speedValue > 0 ? Theme.speedRed : .primary, onChange: { session.dispatch(.speedChange(playerIdx: idx, delta: $0)) }, onClose: close)
+            FocusModal(title: player.speedLabel, value: player.speedValue, valueText: player.speedValueText, color: player.speedValue > 0 ? Theme.speedRed : .primary, onChange: { session.dispatch(.speedChange(playerIdx: idx, delta: $0)) }, onClose: close)
         case .tax(let partner):
             FocusModal(title: partner ? (player.partner?.name ?? "Partner") : "Commander Tax", value: partner ? player.partnerCommanderTax : player.commanderTax, color: .orange,
                        onChange: { session.dispatch(.commanderTaxChange(playerIdx: idx, delta: $0, isPartner: partner)) }, onClose: close)

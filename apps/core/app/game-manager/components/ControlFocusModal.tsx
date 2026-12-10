@@ -6,6 +6,8 @@ import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 
 export interface ControlFocusModalProps {
+  /** Shown in place of the number (speed reads \"MAX\" at 4). */
+  valueText?: string;
   open: boolean;
   onClose: () => void;
   label: string;
@@ -19,6 +21,7 @@ export interface ControlFocusModalProps {
 }
 
 export function ControlFocusModal({
+  valueText,
   open,
   onClose,
   label,
@@ -78,7 +81,7 @@ export function ControlFocusModal({
             <RemoveIcon sx={{ fontSize: 32 }} />
           </IconButton>
           <Typography sx={{ fontSize: 64, fontWeight: 900, lineHeight: 1, minWidth: 90, textAlign: 'center', color }}>
-            {value}
+            {valueText ?? value}
           </Typography>
           <IconButton
             size="large"

@@ -41,14 +41,14 @@ import { EliminatedOverlay } from './EliminatedOverlay';
 import { LifeCracks } from './LifeCracks';
 import { CityBlessing } from './CityBlessing';
 import { InitiativeTorch } from './InitiativeTorch';
-import { EnduringStory } from './EnduringStory';
+import { StoryParchments } from './EnduringStory';
 import { CrownIcon, MonarchCrown, monarchCrownAnim } from './MonarchCrown';
 import { useMonarchTransition } from '@/game-manager/hooks/useMonarchTransition';
 import { LifeTotal, LifeSwipes } from './LifeTotal';
 import { useTimerTokens, TIMER_EXPIRED_BORDER_BLINK, TIMER_EXPIRED_HEADER_BLINK } from '@/game-manager/hooks/useTimerTokens';
 import { StepperControl, StepperOverlayHost, type StepperSize } from './StepperControl';
 import { useXpKeyframes } from './PlayerCard.keyframes';
-import { xpGlowFor, energyGlowFor, counterValueSx, speedLabel, SPEED_RED, STORY_AMBER } from './counterEffects';
+import { xpGlowFor, energyGlowFor, counterValueSx, speedLabel, speedValueText, SPEED_RED, STORY_AMBER } from './counterEffects';
 import StoryIcon from '@mui/icons-material/HistoryEdu';
 import { MAX_SPEED } from '@/lib/types';
 import { isControlGlassActive } from './controlGlass';
@@ -282,6 +282,7 @@ function TeammateCounters({ member, sz, poisonProgress, glass, onEnergyChange, o
       />
       <StepperControl
         label={speedLabel(speed)}
+        valueText={speedValueText(speed)}
         glyph={<CounterGlyph kind="speed" size={sz.val} speed={speed} />}
         showLabel={false}
         value={speed}
@@ -490,7 +491,9 @@ export function TeamPanel({
   // Glass backing for the control clusters when a busy board animation is
   // active, so the steppers/toggles stay legible over the decorated background.
   const teamHasInitiative = members.some((m) => m.player.hasInitiative);
-  const glassActive = isControlGlassActive({ cityBlessingVisible, hasInitiative: teamHasInitiative, poisonProgress });
+  // Opposing players' enduring stories, shown as parchments on this panel.
+  const storyCommanders = opponents.filter((o) => o.player.hasEnduringStory).map((o) => o.player.commander.name);
+  const glassActive = isControlGlassActive({ cityBlessingVisible, hasInitiative: teamHasInitiative, poisonProgress, storyParchments: storyCommanders.length });
   const teamHasMonarch = members.some((m) => m.player.isMonarch);
   const { monarchAnim, monarchEnterIsTransfer } = useMonarchTransition(teamHasMonarch, monarchTransfer);
   const showCrown = teamHasMonarch || monarchAnim === 'exiting';
@@ -602,7 +605,7 @@ export function TeamPanel({
         />
         {/* Initiative torch (shown when either teammate holds the initiative). */}
         <InitiativeTorch visible={members.some((m) => m.player.hasInitiative)} />
-        <EnduringStory visible={members.some((m) => m.player.hasEnduringStory)} />
+        <StoryParchments commanders={storyCommanders} />
       </Box>
 
       {/* Custom 2HG app bar: each commander's current details flank a centered,

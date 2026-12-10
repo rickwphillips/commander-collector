@@ -99,6 +99,8 @@ struct SpeedDisc: View {
 
 extension PlayerState {
     /// What the speed counter is called: the game's own words at each end.
+    /// The counter reads MAX at max speed, not 4.
+    var speedValueText: String? { hasMaxSpeed ? "MAX" : nil }
     var speedLabel: String { hasMaxSpeed ? "Max Speed!" : speedValue == 0 ? "Start Your Engines!" : "Speed" }
 }
 

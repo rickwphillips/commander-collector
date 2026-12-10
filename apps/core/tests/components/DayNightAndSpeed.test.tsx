@@ -2,9 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { DayNightButton, HOLD_MS } from '@/game-manager/components/DayNightButton';
 import { DayNightSky, TRANSIT_MS } from '@/game-manager/components/DayNightSky';
-import { EnduringStory } from '@/game-manager/components/EnduringStory';
+import { StoryParchments, scriptPath } from '@/game-manager/components/EnduringStory';
+
+vi.mock('@commander/shared/lib/cardImageCache', () => ({
+  getArtCropByName: (name: string) => Promise.resolve(`data:art/${name}`),
+  getCardImageByName: () => Promise.resolve(undefined),
+}));
 import { CounterGlyph } from '@/game-manager/components/CounterGlyph';
-import { speedLabel } from '@/game-manager/components/counterEffects';
+import { speedLabel, speedValueText } from '@/game-manager/components/counterEffects';
+import { isControlGlassActive } from '@/game-manager/components/controlGlass';
 import { useSpeedRevSound } from '@/game-manager/hooks/useSpeedRevSound';
 
 describe('DayNightButton', () => {
@@ -67,12 +73,30 @@ describe('DayNightSky', () => {
   });
 });
 
-describe('EnduringStory', () => {
-  it('renders only while visible', () => {
-    const { rerender } = render(<EnduringStory visible={false} />);
-    expect(screen.queryByTestId('enduring-story')).toBeNull();
-    rerender(<EnduringStory visible />);
-    expect(screen.getByTestId('enduring-story')).toBeTruthy();
+describe('StoryParchments', () => {
+  it('lays one sheet per other story holder, at most three, each with a portrait', async () => {
+    const { rerender } = render(<StoryParchments commanders={[]} />);
+    expect(screen.queryByTestId('story-parchment')).toBeNull();
+    rerender(<StoryParchments commanders={['Atraxa']} />);
+    expect(screen.getAllByTestId('story-parchment')).toHaveLength(1);
+    expect((await screen.findByRole('presentation', { hidden: true })).getAttribute('src')).toBe('data:art/Atraxa');
+    rerender(<StoryParchments commanders={['A', 'B', 'C', 'D']} />);
+    expect(screen.getAllByTestId('story-parchment')).toHaveLength(3);
+  });
+
+  it('writes the same unreadable page for the same name, and a different one for another', () => {
+    expect(scriptPath('Atraxa')).toBe(scriptPath('Atraxa'));
+    expect(scriptPath('Atraxa')).not.toBe(scriptPath('Kaalia'));
+    expect(scriptPath('Atraxa')).toMatch(/^M44\.0 /);
+  });
+});
+
+describe('isControlGlassActive', () => {
+  const quiet = { cityBlessingVisible: false, hasInitiative: false, poisonProgress: 0 };
+  it('backs the controls with glass from two story parchments', () => {
+    expect(isControlGlassActive(quiet)).toBe(false);
+    expect(isControlGlassActive({ ...quiet, storyParchments: 1 })).toBe(false);
+    expect(isControlGlassActive({ ...quiet, storyParchments: 2 })).toBe(true);
   });
 });
 
@@ -96,6 +120,8 @@ describe('CounterGlyph speedometer', () => {
     expect(speedLabel(0)).toBe('Start Your Engines!');
     expect(speedLabel(2)).toBe('Speed');
     expect(speedLabel(4)).toBe('Max Speed!');
+    expect(speedValueText(3)).toBeUndefined();
+    expect(speedValueText(4)).toBe('MAX');
   });
 });
 

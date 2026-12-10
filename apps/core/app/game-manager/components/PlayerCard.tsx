@@ -35,13 +35,13 @@ import { CounterGlyph, XP_ICON_SRC } from './CounterGlyph';
 import { XpBadge } from './XpBadge';
 import { LifeTotal } from './LifeTotal';
 import { useXpKeyframes } from './PlayerCard.keyframes';
-import { xpGlowFor, energyGlowFor, counterValueSx, poisonBlur, speedLabel, SPEED_RED, STORY_AMBER, MAX_SPEED_RULES, ENDURING_STORY_RULES } from './counterEffects';
+import { xpGlowFor, energyGlowFor, counterValueSx, poisonBlur, speedLabel, speedValueText, SPEED_RED, STORY_AMBER, MAX_SPEED_RULES, ENDURING_STORY_RULES } from './counterEffects';
 import { MAX_SPEED } from '@/lib/types';
 import { PoisonOverlay } from './PoisonOverlay';
 import { LifeCracks } from './LifeCracks';
 import { CityBlessing } from './CityBlessing';
 import { InitiativeTorch } from './InitiativeTorch';
-import { EnduringStory } from './EnduringStory';
+import { StoryParchments } from './EnduringStory';
 import { CrownIcon, MonarchCrown, monarchCrownAnim } from './MonarchCrown';
 import { CommanderDamageRow } from './CommanderDamageRow';
 import { EliminatedOverlay } from './EliminatedOverlay';
@@ -414,10 +414,13 @@ function PlayerCardImpl(props: PlayerCardProps) {
   // Glass backing for the control clusters when a busy board animation is active
   // (City's Blessing, Initiative, or late-stage poison). Same shared trigger the
   // 2HG panel uses; flows into each StepperControl via its `glass` prop.
+  // Other players' enduring stories, shown as parchments on this seat.
+  const storyCommanders = allPlayers.filter((p, i) => i !== playerIdx && p.hasEnduringStory).map((p) => p.commander.name);
   const glassActive = isControlGlassActive({
     cityBlessingVisible: animations.cityBlessingVisible,
     hasInitiative: player.hasInitiative,
     poisonProgress,
+    storyParchments: storyCommanders.length,
   });
 
   // ─── Monarch crown anim string ──────────────────────────────────────────
@@ -1016,7 +1019,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
               {(player.speed ?? 0) > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
                   <CounterGlyph kind="speed" size={12} speed={player.speed} />
-                  <Typography sx={{ fontSize: 11, color: SPEED_RED, fontWeight: 700, lineHeight: 1 }}>{player.speed}</Typography>
+                  <Typography sx={{ fontSize: 11, color: SPEED_RED, fontWeight: 700, lineHeight: 1 }}>{speedValueText(player.speed ?? 0) ?? player.speed}</Typography>
                 </Box>
               )}
               {player.poison > 0 && (
@@ -1085,6 +1088,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
               <StepperControl
                 key={label}
                 label={label === 'Speed' ? speedLabel(value) : label}
+                valueText={label === 'Speed' ? speedValueText(value) : undefined}
                 glyph={glyphNode}
                 labelFont={sizes.fsSourceName}
                 // Remote landscape: hide the counter's text label (keep the glyph)
@@ -1353,7 +1357,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
 
       {/* ── Initiative torch (shared with TeamPanel) ── */}
       <InitiativeTorch visible={player.hasInitiative} />
-      <EnduringStory visible={!!player.hasEnduringStory} />
+      <StoryParchments commanders={storyCommanders} />
 
       {/* ── Phyrexian poison overlay ── */}
       <PoisonOverlay poison={player.poison} poisonProgress={poisonProgress} />

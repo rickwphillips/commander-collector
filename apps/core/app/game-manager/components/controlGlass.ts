@@ -61,6 +61,9 @@ export function glassBackingSx(active: boolean) {
   };
 }
 
+/** One parchment leaves the controls readable; from two the seat needs the glass. */
+export const STORY_GLASS_AT = 2;
+
 /**
  * Whether the control-glass backing should show: any of the busy board
  * animations is active. `poisonProgress` is the shared 0..1 ramp toward lethal
@@ -71,6 +74,8 @@ export function isControlGlassActive(opts: {
   cityBlessingVisible: boolean;
   hasInitiative: boolean;
   poisonProgress: number;
+  /** How many other players' Enduring Story parchments lie on this seat. */
+  storyParchments?: number;
 }): boolean {
-  return opts.cityBlessingVisible || opts.hasInitiative || opts.poisonProgress >= 0.6;
+  return opts.cityBlessingVisible || opts.hasInitiative || opts.poisonProgress >= 0.6 || (opts.storyParchments ?? 0) >= STORY_GLASS_AT;
 }
