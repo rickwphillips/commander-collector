@@ -2,6 +2,7 @@
 
 import { Box, Typography } from '@mui/material';
 import { ASSET_BASE } from '@/lib/api';
+import { MAX_SPEED } from '@/lib/types';
 
 /**
  * Shared counter icons (poison / energy / XP / tax), lifted from PlayerCard so
@@ -19,7 +20,12 @@ export const COMMANDER_SRC = `${ASSET_BASE}/symbols/commander.svg`;
 // The energy-counter symbol {E}, masked + cyan-tinted.
 export const ENERGY_SRC = `${ASSET_BASE}/symbols/energy.svg`;
 
-export type CounterKind = 'poison' | 'energy' | 'xp' | 'tax';
+// The speedometer dial: open at the bottom, lit one segment per point of speed.
+const SPEED_DIAL_START = 150;
+const SPEED_DIAL_SWEEP = 240;
+const SPEED_DIAL_COLORS = ['#4CD964', '#FFD60A', '#FF9500', '#FF3B30'];
+
+export type CounterKind = 'poison' | 'energy' | 'xp' | 'tax' | 'speed';
 
 export function CounterGlyph({
   kind,
@@ -27,6 +33,7 @@ export function CounterGlyph({
   poison = 0,
   poisonDanger = 10,
   taxValue = 0,
+  speed = 0,
 }: {
   kind: CounterKind;
   /** Icon box size (px or css length), e.g. sizes.fsSourceName. */
@@ -37,6 +44,8 @@ export function CounterGlyph({
   poisonDanger?: number;
   /** Current tax, shown in the medallion as +{taxValue*2} (tax kind only). */
   taxValue?: number;
+  /** Current speed, shown as the number in the disc (speed kind only). */
+  speed?: number;
 }) {
   switch (kind) {
     case 'poison': {
@@ -85,6 +94,27 @@ export function CounterGlyph({
       return (
         <Box sx={{ width: big, height: big, flexShrink: 0, borderRadius: '50%', background: 'radial-gradient(circle at 38% 35%, #d0d0d0, #7a7a7a)', border: '1px solid #3a3a3a', boxShadow: '0 1px 2px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Typography sx={{ fontSize: inner, fontWeight: 800, color: '#111', lineHeight: 1, userSelect: 'none' }}>+{taxValue * 2}</Typography>
+        </Box>
+      );
+    }
+    case 'speed': {
+      // Speed has no card symbol of its own, so it is an analog speedometer:
+      // four segments of dial that light green, yellow, orange and red as
+      // speed climbs, and a needle that swings from the lower left (no speed)
+      // to the lower right (max speed, where the dial glows gold).
+      const big = typeof size === 'number' ? size * 1.4 : `calc(${size} * 1.4)`;
+      const clamped = Math.min(Math.max(speed, 0), MAX_SPEED);
+      const isMax = clamped >= MAX_SPEED;
+      const point = (deg: number, r: number) => `${(12 + r * Math.cos((deg * Math.PI) / 180)).toFixed(2)} ${(13 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)}`;
+      const at = (step: number) => SPEED_DIAL_START + (step / MAX_SPEED) * SPEED_DIAL_SWEEP;
+      const needle = isMax ? '#FFD700' : 'currentColor';
+      return (
+        <Box component="svg" viewBox="0 0 24 24" data-speed={clamped} sx={{ width: big, height: big, flexShrink: 0, overflow: 'visible', filter: isMax ? 'drop-shadow(0 0 3px rgba(255,215,0,0.8))' : 'none' }}>
+          {SPEED_DIAL_COLORS.map((color, i) => (
+            <path key={color} d={`M ${point(at(i + 0.08), 9.5)} A 9.5 9.5 0 0 1 ${point(at(i + 0.92), 9.5)}`} fill="none" strokeWidth={3} stroke={i < clamped ? color : 'currentColor'} strokeOpacity={i < clamped ? 1 : 0.3} />
+          ))}
+          <line data-testid="speed-needle" x1={12} y1={13} x2={19} y2={13} stroke={needle} strokeWidth={1.8} strokeLinecap="round" style={{ transform: `rotate(${at(clamped)}deg)`, transformOrigin: '12px 13px', transition: 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)' }} />
+          <circle cx={12} cy={13} r={2.1} fill={needle} />
         </Box>
       );
     }

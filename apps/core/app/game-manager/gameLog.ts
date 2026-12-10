@@ -208,6 +208,12 @@ export function diffGameEvents(
     if (a.experience !== b.experience) {
       events.push({ type: 'experience_change', payload: { player, to: b.experience } });
     }
+    if ((a.speed ?? 0) !== (b.speed ?? 0)) {
+      events.push({ type: 'speed_change', payload: { player, to: b.speed ?? 0 } });
+    }
+    if (!!a.hasEnduringStory !== !!b.hasEnduringStory) {
+      events.push({ type: 'enduring_story', payload: { player, value: !!b.hasEnduringStory } });
+    }
     if (a.commanderTax !== b.commanderTax) {
       events.push({ type: 'commander_tax', payload: { player, to: b.commanderTax } });
     }
@@ -236,6 +242,10 @@ export function diffGameEvents(
       }];
     });
   }));
+
+  if ((prev.dayNight ?? null) !== (next.dayNight ?? null)) {
+    events.push({ type: 'day_night', payload: { value: next.dayNight ?? 'neither' } });
+  }
 
   return events;
 }

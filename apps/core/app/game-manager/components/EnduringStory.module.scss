@@ -1,0 +1,59 @@
+// The seat of a player with an enduring story: lamplight on old parchment at
+// the edges, lines of script lifting off the page, and a book that opens over
+// the seat once as the status arrives. Sits behind the controls.
+
+.scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+  // The script and the book size themselves to the seat.
+  container-type: size;
+  animation: arrive 0.6s ease-out both;
+  background: radial-gradient(circle, transparent 30%, rgba(217, 160, 102, 0.1) 60%, rgba(217, 160, 102, 0.3) 100%);
+}
+
+.line {
+  position: absolute;
+  bottom: -6%;
+  height: 0;
+  border-bottom: 2px dotted rgba(217, 160, 102, 0.9);
+  border-radius: 2px;
+  opacity: 0;
+  animation: rise linear infinite;
+}
+
+.book {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font-size: min(42cqw, 42cqh, 160px);
+  color: #d9a066;
+  filter: drop-shadow(0 0 0.3em rgba(255, 215, 0, 0.8));
+  opacity: 0;
+  animation: open 1.8s ease-out both;
+}
+
+@keyframes arrive {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rise {
+  0% { transform: translateY(0); opacity: 0; }
+  50% { opacity: 0.55; }
+  100% { transform: translateY(-115cqh); opacity: 0; }
+}
+
+@keyframes open {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+  50% { opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .book { display: none; }
+  .scene { animation: none; }
+}

@@ -1,0 +1,75 @@
+// Day and night over the whole board (CR 731). Nothing here has a "top": the
+// table is read from every side, so the light is centred and the stars are
+// scattered evenly. The sun or moon crosses the board when one gives way to
+// the other.
+
+.sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 20;
+}
+
+.tint {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 2.4s ease-in-out;
+}
+
+.day {
+  background: radial-gradient(circle, rgba(255, 200, 61, 0.1), rgba(255, 158, 61, 0.03));
+}
+
+.night {
+  background: radial-gradient(circle, rgba(27, 42, 107, 0.16), rgba(5, 8, 31, 0.28));
+}
+
+.on {
+  opacity: 1;
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+  animation: twinkle 3s ease-in-out infinite alternate;
+}
+
+.transit {
+  position: absolute;
+  top: 50%;
+  left: 8%;
+  font-size: min(22vw, 22vh);
+  line-height: 1;
+  opacity: 0;
+  animation: cross 3.2s ease-in-out forwards;
+}
+
+.sun {
+  color: #ffc83d;
+  filter: drop-shadow(0 0 0.35em rgba(255, 200, 61, 0.9));
+}
+
+.moon {
+  color: #b9c8ff;
+  filter: drop-shadow(0 0 0.35em rgba(185, 200, 255, 0.9));
+}
+
+@keyframes twinkle {
+  from { opacity: 0.2; }
+  to { opacity: 0.55; }
+}
+
+@keyframes cross {
+  0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
+  50% { transform: translate(calc(42vw - 50%), -90%) scale(1.2); opacity: 1; }
+  100% { transform: translate(calc(84vw - 50%), -50%) scale(0.7); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tint { transition: none; }
+  .star { animation: none; opacity: 0.4; }
+  .transit { display: none; }
+}

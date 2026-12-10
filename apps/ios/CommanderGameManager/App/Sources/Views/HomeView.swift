@@ -93,6 +93,15 @@ struct HomeView: View {
                     .pickerStyle(.segmented)
                     .disabled(mode != .standard)
                     .onChange(of: playerCount) { _, n in if customLife.isEmpty && mode == .standard { startingLife = n == 2 ? 30 : 40 } }
+                    if mode == .standard && playerCount == 4 {
+                        Toggle(isOn: Binding(get: { settings.pairedSeating }, set: { settings.pairedSeating = $0 })) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Side by Side")
+                                Text("Two players along each long edge, facing the other pair, instead of one on every side. Turn order stays clockwise.").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityIdentifier("seatingLayout")
+                    }
                     if mode == .twoHeadedGiant {
                         Text("Two-Headed Giant is always 4 players (two teams of two).").font(.footnote).foregroundStyle(.secondary)
                     }

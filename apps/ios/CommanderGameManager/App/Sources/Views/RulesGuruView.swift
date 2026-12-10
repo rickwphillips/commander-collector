@@ -167,6 +167,8 @@ enum RulesGuruContext {
             if p.isMonarch { e["isMonarch"] = true }
             if p.hasInitiative { e["hasInitiative"] = true }
             if p.hasCitysBlessing { e["hasCitysBlessing"] = true }
+            if p.speedValue > 0 { e["speed"] = p.speedValue }
+            if p.enduringStory { e["hasEnduringStory"] = true }
             if let received = state.commanderDamage[idx] {
                 var dmg: [String: [Int]] = [:]
                 for (src, d) in received where d.fromCommander > 0 || d.fromPartner > 0 {

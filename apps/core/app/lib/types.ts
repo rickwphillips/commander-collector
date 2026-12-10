@@ -520,6 +520,12 @@ export interface LiveGameSession {
 // Modeled as a discriminated union: each event type carries exactly the
 // fields it needs, eliminating the prior pattern of `field?: T` + runtime
 // non-null assertions in the dispatcher.
+/** Day and night are designations the game itself has (CR 731). */
+export type DayNight = 'day' | 'night';
+
+/** Start your engines! (CR 702.179): a player with speed 4 has max speed. */
+export const MAX_SPEED = 4;
+
 interface LiveGameEventBase {
   seat: string;     // which seat sent this event
   ts: number;       // client timestamp ms (for ordering / expiry)
@@ -534,6 +540,10 @@ export type LiveGameEvent =
   | (LiveGameEventBase & { type: 'toggle_monarch'; playerIdx: number })
   | (LiveGameEventBase & { type: 'toggle_initiative'; playerIdx: number })
   | (LiveGameEventBase & { type: 'toggle_citys_blessing'; playerIdx: number })
+  | (LiveGameEventBase & { type: 'speed_change'; playerIdx: number; delta: number })
+  | (LiveGameEventBase & { type: 'toggle_enduring_story'; playerIdx: number })
+  // value absent or null: neither day nor night.
+  | (LiveGameEventBase & { type: 'set_day_night'; value?: DayNight | null })
   | (LiveGameEventBase & {
       type: 'commander_damage_change';
       targetIdx: number;
@@ -614,6 +624,10 @@ export interface PlayerState extends PlayerSetup {
   eliminatedTurn: number | null;
   /** 2HG only: which team (1 or 2) this seat belongs to. null/undefined for standard games. */
   teamNumber?: number | null;
+  /** Start your engines!: 1 to MAX_SPEED. Absent while the player has no speed. */
+  speed?: number;
+  /** The Hobbit's storied: kept for the rest of the game once earned. */
+  hasEnduringStory?: boolean;
 }
 
 export type CommanderDamageMap = Record<number, Record<number, [number, number]>>;
@@ -642,6 +656,7 @@ export interface GameManagerState {
   gameType?: GameType;
   teamNames?: Record<number, string> | null; // 2HG only: custom team display names keyed by team number; falls back to "Team N"
   firstPlayerIdx?: number;          // index of the player who goes first (set when first player is chosen)
+  dayNight?: DayNight | null;       // absent or null while it is neither day nor night
   sessionCode?: string | null;      // hex code for live session; null = no active session
   sessionSeats?: Record<string, string> | null; // { bottom: 'a3f9c12b', ... }
   remoteCheckins?: Record<string, number> | null; // { bottom: <timestamp ms> } — set by remote panel on connect/heartbeat

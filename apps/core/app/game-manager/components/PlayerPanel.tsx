@@ -59,9 +59,11 @@ interface PlayerPanelProps {
   onCommanderTaxChange: (idx: number, delta: number, isPartner?: boolean) => void;
   onEnergyChange: (idx: number, delta: number) => void;
   onExperienceChange: (idx: number, delta: number) => void;
+  onSpeedChange?: (idx: number, delta: number) => void;
   onToggleMonarch: (idx: number) => void;
   onToggleInitiative: (idx: number) => void;
   onToggleCitysBlessing: (idx: number) => void;
+  onToggleEnduringStory?: (idx: number) => void;
   onCommanderDamageChange: (targetIdx: number, sourceIdx: number, isPartner: boolean, delta: number) => void;
   onEliminate: (idx: number) => void;
   onUndoEliminate: (idx: number) => void;
@@ -111,9 +113,11 @@ export function PlayerPanel({
   onCommanderTaxChange,
   onEnergyChange,
   onExperienceChange,
+  onSpeedChange,
   onToggleMonarch,
   onToggleInitiative,
   onToggleCitysBlessing,
+  onToggleEnduringStory,
   onCommanderDamageChange,
   onEliminate,
   onUndoEliminate,
@@ -408,10 +412,10 @@ export function PlayerPanel({
       onPoisonChange={onPoisonChange}
       onCommanderTaxChange={onCommanderTaxChange}
       onEnergyChange={onEnergyChange}
-      onExperienceChange={onExperienceChange}
+      onExperienceChange={onExperienceChange} onSpeedChange={onSpeedChange}
       onToggleMonarch={onToggleMonarch}
       onToggleInitiative={onToggleInitiative}
-      onToggleCitysBlessing={onToggleCitysBlessing}
+      onToggleCitysBlessing={onToggleCitysBlessing} onToggleEnduringStory={onToggleEnduringStory}
       onCommanderDamageChange={onCommanderDamageChange}
       onEliminate={onEliminate}
       onUndoEliminate={onUndoEliminate}

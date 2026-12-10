@@ -609,6 +609,35 @@ describe('applyEvent', () => {
     expect(result.players[0].hasCitysBlessing).toBe(true);
   });
 
+  it('speed_change runs from none to max speed and no further', () => {
+    let state = makeState();
+    expect(state.players[0].speed).toBeUndefined();
+    state = applyEvent(state, { ...baseEvent, type: 'speed_change', playerIdx: 0, delta: 1 });
+    expect(state.players[0].speed).toBe(1);
+    state = applyEvent(state, { ...baseEvent, type: 'speed_change', playerIdx: 0, delta: 5 });
+    expect(state.players[0].speed).toBe(4);
+    state = applyEvent(state, { ...baseEvent, type: 'speed_change', playerIdx: 0, delta: -9 });
+    expect('speed' in state.players[0]).toBe(false);
+    expect(state.players[1].speed).toBeUndefined();
+  });
+
+  it('toggle_enduring_story is per player and drops the key when off', () => {
+    let state = applyEvent(makeState(), { ...baseEvent, type: 'toggle_enduring_story', playerIdx: 1 });
+    expect(state.players[1].hasEnduringStory).toBe(true);
+    expect(state.players[0].hasEnduringStory).toBeUndefined();
+    state = applyEvent(state, { ...baseEvent, type: 'toggle_enduring_story', playerIdx: 1 });
+    expect('hasEnduringStory' in state.players[1]).toBe(false);
+  });
+
+  it('set_day_night sets day or night and clears on null or no value', () => {
+    let state = applyEvent(makeState(), { ...baseEvent, type: 'set_day_night', value: 'night' });
+    expect(state.dayNight).toBe('night');
+    state = applyEvent(state, { ...baseEvent, type: 'set_day_night', value: 'day' });
+    expect(state.dayNight).toBe('day');
+    expect('dayNight' in applyEvent(state, { ...baseEvent, type: 'set_day_night', value: null })).toBe(false);
+    expect('dayNight' in applyEvent(state, { ...baseEvent, type: 'set_day_night' })).toBe(false);
+  });
+
   it('routes eliminate to applyEliminate', () => {
     const state = makeState();
     const result = applyEvent(state, { ...baseEvent, type: 'eliminate', playerIdx: 0 });

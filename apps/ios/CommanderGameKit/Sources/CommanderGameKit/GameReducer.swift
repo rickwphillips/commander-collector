@@ -203,6 +203,26 @@ public enum GameReducer {
         return out
     }
 
+    /// Speed runs from none to max speed (4) and never past it.
+    public static func applySpeedChange(_ state: GameState, idx: Int, delta: Int) -> GameState {
+        var out = state
+        let speed = min(PlayerState.maxSpeed, max(0, state.players[idx].speedValue + delta))
+        out.players[idx].speed = speed > 0 ? speed : nil
+        return out
+    }
+
+    public static func applyToggleEnduringStory(_ state: GameState, idx: Int) -> GameState {
+        var out = state
+        out.players[idx].hasEnduringStory = state.players[idx].enduringStory ? nil : true
+        return out
+    }
+
+    public static func applySetDayNight(_ state: GameState, _ value: DayNight?) -> GameState {
+        var out = state
+        out.dayNight = value
+        return out
+    }
+
     public static func applyCommanderDamageChange(
         _ state: GameState, targetIdx: Int, sourceIdx: Int, isPartner: Bool, delta: Int
     ) -> GameState {
@@ -435,6 +455,9 @@ public enum GameReducer {
         case .toggleMonarch(let i): return applyToggleMonarch(state, idx: i)
         case .toggleInitiative(let i): return applyToggleInitiative(state, idx: i)
         case .toggleCitysBlessing(let i): return applyToggleCitysBlessing(state, idx: i)
+        case .speedChange(let i, let d): return applySpeedChange(state, idx: i, delta: d)
+        case .toggleEnduringStory(let i): return applyToggleEnduringStory(state, idx: i)
+        case .setDayNight(let value): return applySetDayNight(state, value)
         case .commanderDamageChange(let t, let s, let p, let d):
             return applyCommanderDamageChange(state, targetIdx: t, sourceIdx: s, isPartner: p, delta: d)
         case .eliminate(let i): return applyEliminate(state, idx: i)

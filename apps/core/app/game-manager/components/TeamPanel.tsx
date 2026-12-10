@@ -41,13 +41,16 @@ import { EliminatedOverlay } from './EliminatedOverlay';
 import { LifeCracks } from './LifeCracks';
 import { CityBlessing } from './CityBlessing';
 import { InitiativeTorch } from './InitiativeTorch';
+import { EnduringStory } from './EnduringStory';
 import { CrownIcon, MonarchCrown, monarchCrownAnim } from './MonarchCrown';
 import { useMonarchTransition } from '@/game-manager/hooks/useMonarchTransition';
 import { LifeTotal, LifeSwipes } from './LifeTotal';
 import { useTimerTokens, TIMER_EXPIRED_BORDER_BLINK, TIMER_EXPIRED_HEADER_BLINK } from '@/game-manager/hooks/useTimerTokens';
 import { StepperControl, StepperOverlayHost, type StepperSize } from './StepperControl';
 import { useXpKeyframes } from './PlayerCard.keyframes';
-import { xpGlowFor, energyGlowFor, counterValueSx } from './counterEffects';
+import { xpGlowFor, energyGlowFor, counterValueSx, speedLabel, SPEED_RED, STORY_AMBER } from './counterEffects';
+import StoryIcon from '@mui/icons-material/HistoryEdu';
+import { MAX_SPEED } from '@/lib/types';
 import { isControlGlassActive } from './controlGlass';
 import { CounterGlyph } from './CounterGlyph';
 import { CommanderDamageRow } from './CommanderDamageRow';
@@ -115,9 +118,11 @@ interface TeamPanelProps {
   // member's real seat idx, never the primary seat.
   onEnergyChange: (idx: number, delta: number) => void;
   onExperienceChange: (idx: number, delta: number) => void;
+  onSpeedChange?: (idx: number, delta: number) => void;
   onToggleMonarch: (idx: number) => void;
   onToggleInitiative: (idx: number) => void;
   onToggleCitysBlessing: (idx: number) => void;
+  onToggleEnduringStory?: (idx: number) => void;
   onCommanderDamageChange: (targetIdx: number, sourceIdx: number, isPartner: boolean, delta: number) => void;
   // Concede is a team action: eliminating either head concedes the whole team
   // (reconcileTeams marks both eliminated together). Routed through the primary seat.
@@ -218,15 +223,17 @@ function taxStepSize(sz: Sz): Partial<StepperSize> {
  * PlayerCard's value effects: XP gold glow + shimmer, energy cyan glow, and the
  * poison "closing in" blur that ramps as the team nears lethal poison.
  */
-function TeammateCounters({ member, sz, poisonProgress, glass, onEnergyChange, onExperienceChange }: {
+function TeammateCounters({ member, sz, poisonProgress, glass, onEnergyChange, onExperienceChange, onSpeedChange }: {
   member: TeamMember;
   sz: Sz;
   poisonProgress: number;
   glass: boolean;
   onEnergyChange: (idx: number, delta: number) => void;
   onExperienceChange: (idx: number, delta: number) => void;
+  onSpeedChange?: (idx: number, delta: number) => void;
 }) {
   const { energy, experience } = member.player;
+  const speed = member.player.speed ?? 0;
   const idx = member.idx;
 
   const { intensity: xpIntensity, glow: xpGlow } = xpGlowFor(experience);
@@ -272,6 +279,21 @@ function TeammateCounters({ member, sz, poisonProgress, glass, onEnergyChange, o
         onInc5={() => onExperienceChange(idx, 5)}
         size={miniStepSize(sz)}
         lpKeyPrefix={`xp-${idx}`}
+      />
+      <StepperControl
+        label={speedLabel(speed)}
+        glyph={<CounterGlyph kind="speed" size={sz.val} speed={speed} />}
+        showLabel={false}
+        value={speed}
+        color={speed > 0 ? SPEED_RED : 'text.primary'}
+        glass={glass}
+        valueSx={speed >= MAX_SPEED ? { textShadow: `0 0 8px ${SPEED_RED}` } : undefined}
+        onDec={() => onSpeedChange?.(idx, -1)}
+        onInc={() => onSpeedChange?.(idx, 1)}
+        onDec5={() => onSpeedChange?.(idx, -5)}
+        onInc5={() => onSpeedChange?.(idx, 5)}
+        size={miniStepSize(sz)}
+        lpKeyPrefix={`speed-${idx}`}
       />
     </Stack>
   );
@@ -411,9 +433,11 @@ export function TeamPanel({
   onCommanderTaxChange,
   onEnergyChange,
   onExperienceChange,
+  onSpeedChange,
   onToggleMonarch,
   onToggleInitiative,
   onToggleCitysBlessing,
+  onToggleEnduringStory,
   onCommanderDamageChange,
   onEliminate,
   onUndoEliminate,
@@ -578,6 +602,7 @@ export function TeamPanel({
         />
         {/* Initiative torch (shown when either teammate holds the initiative). */}
         <InitiativeTorch visible={members.some((m) => m.player.hasInitiative)} />
+        <EnduringStory visible={members.some((m) => m.player.hasEnduringStory)} />
       </Box>
 
       {/* Custom 2HG app bar: each commander's current details flank a centered,
@@ -798,7 +823,7 @@ export function TeamPanel({
                   poisonProgress={poisonProgress}
                   glass={glassActive}
                   onEnergyChange={onEnergyChange}
-                  onExperienceChange={onExperienceChange}
+                  onExperienceChange={onExperienceChange} onSpeedChange={onSpeedChange}
                 />
                 {/* Per-player ability toggles (individual, not shared). Monarch and
                     Initiative are one-per-game: activating one that the OTHER teammate
@@ -824,6 +849,9 @@ export function TeamPanel({
                   })()}
                   <AbilityToggle active={m.player.hasCitysBlessing} color="#7851A9" title="City's Blessing" onToggle={() => onToggleCitysBlessing(m.idx)} big={sz.big}>
                     <CityIcon sx={{ fontSize: sz.ability }} />
+                  </AbilityToggle>
+                  <AbilityToggle active={!!m.player.hasEnduringStory} color={STORY_AMBER} title="Enduring Story" onToggle={() => onToggleEnduringStory?.(m.idx)} big={sz.big}>
+                    <StoryIcon sx={{ fontSize: sz.ability }} />
                   </AbilityToggle>
                 </Stack>
               </Stack>

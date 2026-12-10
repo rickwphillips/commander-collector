@@ -118,6 +118,22 @@ struct TableView: View {
                             .frame(maxWidth: 520).frame(height: centerH)
                         teamPanel(1, elapsed: elapsed)
                     }
+                } else if count == 4, settings.pairedSeating,
+                          let bottom = idx(.bottom), let left = idx(.left), let top = idx(.top), let right = idx(.right) {
+                    // Two per long side: the same clockwise turn order, with the
+                    // far pair turned to face its players.
+                    VStack(spacing: gap) {
+                        HStack(spacing: gap) {
+                            pairedPanel(top, elapsed: elapsed).rotationEffect(.degrees(180))
+                            pairedPanel(right, elapsed: elapsed).rotationEffect(.degrees(180))
+                        }
+                        CenterZoneView(session: session, showLog: $showLog, elapsedSeconds: elapsed, onRestart: onRestart, onBack: onBack)
+                            .frame(maxWidth: w - 2 * sideW).frame(height: centerH)
+                        HStack(spacing: gap) {
+                            pairedPanel(left, elapsed: elapsed)
+                            pairedPanel(bottom, elapsed: elapsed)
+                        }
+                    }
                 } else {
                 HStack(spacing: gap) {
                     if let i = idx(.left) {
@@ -150,6 +166,12 @@ struct TableView: View {
             .environment(\.compactTable, compact)
         }
         .background(Theme.tableBackground(scheme))
+        .overlay { DayNightSky(phase: session.state.dayNight) }
+        // An engine rev for whoever just sped up (the fastest, if several did).
+        .onChange(of: session.state.players.map(\.speedValue)) { old, new in
+            guard session.isPlaying, old.count == new.count else { return }
+            if let top = zip(old, new).filter({ $1 > $0 }).map(\.1).max() { SoundService.shared.playEngineRev(speed: top) }
+        }
         // A team's name form is open: a tap anywhere on the table closes it
         // (keeping the name, or the default if it was left empty) and goes no further.
         .overlay { if session.teamNameFormOpen { Color.clear.contentShape(Rectangle()).onTapGesture { session.closeTeamNameForm() } } }
@@ -257,6 +279,11 @@ struct TableView: View {
         guard session.firstPlayerChosenThisSession, let first = session.state.firstPlayerIdx else { return [0, 0] }
         let lead: Double = session.state.players[first].teamNumber == team ? 0 : 2
         return [lead * Self.revealStep, (lead + 1) * Self.revealStep]
+    }
+
+    /// A seat sharing a long edge with another: each takes half of it.
+    private func pairedPanel(_ i: Int, elapsed: Int) -> some View {
+        panel(i, elapsed: elapsed).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder

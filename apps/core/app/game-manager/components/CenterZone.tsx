@@ -36,7 +36,8 @@ import Badge from '@mui/material/Badge';
 import { useThemeMode } from '@/components/ThemeProvider';
 import { RulesQuickLookup } from '@/components/RulesQuickLookup';
 import type { PlayerState, CommanderDamageMap } from '../types';
-import type { GameType, GameLogEvent, GameLogEntry } from '@/lib/types';
+import type { GameType, GameLogEvent, GameLogEntry, DayNight } from '@/lib/types';
+import { DayNightButton } from './DayNightButton';
 import { GameLogList } from '@/components/GameLogList';
 import { encodeGameContextParam } from '@commander/shared/lib/gameContextCodec';
 
@@ -94,6 +95,10 @@ interface CenterZoneProps {
   onLogEvent?: (events: GameLogEvent[]) => void;
   /** Fetch the current game's buffered log entries for the in-game viewer. */
   onViewLog?: () => Promise<GameLogEntry[]>;
+  /** Day/night (CR 731): null while it is neither. */
+  dayNight?: DayNight | null;
+  /** Set day or night, or null to clear. The control shows only when given. */
+  onSetDayNight?: (value: DayNight | null) => void;
 }
 
 function rollDie(sides: number): number {
@@ -150,6 +155,8 @@ function buildRulesGuruContext(
       if (p.isMonarch) entry.isMonarch = true;
       if (p.hasInitiative) entry.hasInitiative = true;
       if (p.hasCitysBlessing) entry.hasCitysBlessing = true;
+      if (p.speed) entry.speed = p.speed;
+      if (p.hasEnduringStory) entry.hasEnduringStory = true;
       const dmgReceived = commanderDamage[idx];
       if (dmgReceived) {
         const dmg: Record<string, number[]> = {};
@@ -198,6 +205,8 @@ export function CenterZone({
   teamNames,
   onLogEvent,
   onViewLog,
+  dayNight = null,
+  onSetDayNight,
 }: CenterZoneProps) {
   type RollEntry = { label: string; rolls: (number | string)[]; total: number | null; color: string };
   const [history, setHistory] = useState<RollEntry[]>([]);
@@ -613,6 +622,16 @@ export function CenterZone({
     </Stack>
   );
 
+  // DAY or NIGHT in words under the turn, while it is one of them: outlined
+  // like the Next Turn button, yellow by day and purple by night. It sits
+  // inside each turn block, so it turns to face that side of the table.
+  const dayNightColor = dayNight === 'day' ? '#FFC83D' : '#B388FF';
+  const dayNightLabel = dayNight && (
+    <Typography data-testid="day-night-label" sx={{ display: 'inline-block', mt: 0.5, px: 1, py: 0.25, border: `1.5px solid ${dayNightColor}`, borderRadius: 1.5, fontSize: fsPlayerName, fontWeight: 800, letterSpacing: 1.5, lineHeight: 1.3, color: dayNightColor }}>
+      {dayNight === 'day' ? 'DAY' : 'NIGHT'}
+    </Typography>
+  );
+
   return (
     <>
       <Card
@@ -647,6 +666,7 @@ export function CenterZone({
                 <Typography sx={{ fontSize: fsPlayerName, color: 'text.secondary', lineHeight: 1.3 }}>
                   {turnPlayerLabel}
                 </Typography>
+                {dayNightLabel}
               </Box>
 
               <Tooltip open={prevTurnTooltip} title="Previous Turn" placement="top" disableFocusListener disableHoverListener disableTouchListener>
@@ -681,6 +701,7 @@ export function CenterZone({
                 <Typography sx={{ fontSize: fsPlayerName, color: 'text.secondary', lineHeight: 1.3 }}>
                   {turnPlayerLabel}
                 </Typography>
+                {dayNightLabel}
               </Box>
             </Stack>
           )}
@@ -771,6 +792,11 @@ export function CenterZone({
           >
             {isFullscreen ? <FullscreenExitIcon sx={{ fontSize: 20 }} /> : <FullscreenIcon sx={{ fontSize: 20 }} />}
           </IconButton>
+
+          {/* Day / night: a game in play only */}
+          {onSetDayNight && firstPlayerSet && (
+            <DayNightButton phase={dayNight} onSet={onSetDayNight} sx={{ position: 'absolute', top: '50%', left: 6, transform: 'translateY(-50%)' }} />
+          )}
 
           {/* Settings toggle */}
           <IconButton

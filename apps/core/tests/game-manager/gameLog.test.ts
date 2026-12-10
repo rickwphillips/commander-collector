@@ -71,6 +71,23 @@ describe('diffGameEvents', () => {
     expect(diffGameEvents(s, s)).toEqual([]);
   });
 
+  it('emits speed, enduring story and day/night changes', () => {
+    const prev = baseState(FOUR(), { firstPlayerIdx: 0 });
+    const players = FOUR();
+    players[1] = { ...players[1], speed: 4, hasEnduringStory: true };
+    const next = baseState(players, { firstPlayerIdx: 0, dayNight: 'night' });
+    expect(diffGameEvents(prev, next)).toEqual([
+      { type: 'speed_change', payload: { player: 'Sam', to: 4 } },
+      { type: 'enduring_story', payload: { player: 'Sam', value: true } },
+      { type: 'day_night', payload: { value: 'night' } },
+    ]);
+    expect(diffGameEvents(next, prev)).toEqual([
+      { type: 'speed_change', payload: { player: 'Sam', to: 0 } },
+      { type: 'enduring_story', payload: { player: 'Sam', value: false } },
+      { type: 'day_night', payload: { value: 'neither' } },
+    ]);
+  });
+
   it('emits turn_order with clockwise order when a first player is chosen', () => {
     const prev = baseState(FOUR());
     const next = baseState(FOUR(), { firstPlayerIdx: 2, currentPlayerIdx: 2 });

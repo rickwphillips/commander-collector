@@ -111,6 +111,18 @@ final class SoundService {
 
     private struct Grain { let at: Double; let hz: Double; let length: Double; let gain: Double }
 
+    // MARK: Speed
+
+    /// An engine rev as a player's speed goes up: higher and longer at each
+    /// step, and a double rev on reaching max speed (4). The four clips are
+    /// cut from "racing car engine sound loops" by domasx2
+    /// (opengameart.org/content/racing-car-engine-sound-loops), released CC0,
+    /// with the pitch swept up and back down to make each rev.
+    func playEngineRev(speed: Int) {
+        guard speed > 0 else { return }
+        play("rev-\(min(speed, 4))", volume: 0.3)
+    }
+
     // MARK: Poison ambience (web usePoisonSound)
 
     /// Called with the highest poison on the board (eliminated seats excluded).

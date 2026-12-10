@@ -52,6 +52,9 @@ struct GameLogSheet: View {
         case "citys_blessing": return "\(str(p["player"])) City's Blessing \(str(p["value"]))"
         case "energy_change": return "\(str(p["player"])) energy → \(str(p["to"]))"
         case "experience_change": return "\(str(p["player"])) experience → \(str(p["to"]))"
+        case "speed_change": return "\(str(p["player"])) speed → \(str(p["to"]))"
+        case "enduring_story": return "\(str(p["player"])) Enduring Story \(str(p["value"]))"
+        case "day_night": return "It becomes \(str(p["value"]))"
         case "commander_tax": return "\(str(p["player"])) commander tax → \(str(p["to"]))"
         case "first_player_roll": return str(p["note"])
         case "roll_for_first":

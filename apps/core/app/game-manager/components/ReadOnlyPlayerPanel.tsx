@@ -176,10 +176,10 @@ export function ReadOnlyPlayerPanel({
       onPoisonChange={noop}
       onCommanderTaxChange={noop}
       onEnergyChange={noop}
-      onExperienceChange={noop}
+      onExperienceChange={noop} onSpeedChange={noop}
       onToggleMonarch={noop}
       onToggleInitiative={noop}
-      onToggleCitysBlessing={noop}
+      onToggleCitysBlessing={noop} onToggleEnduringStory={noop}
       onCommanderDamageChange={noop}
       onEliminate={noop}
       onUndoEliminate={noop}

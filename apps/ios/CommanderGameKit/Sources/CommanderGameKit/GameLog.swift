@@ -191,6 +191,12 @@ public enum GameLog {
             if a.experience != b.experience {
                 events.append(GameLogEvent(type: "experience_change", payload: ["player": .string(player), "to": .int(b.experience)]))
             }
+            if a.speedValue != b.speedValue {
+                events.append(GameLogEvent(type: "speed_change", payload: ["player": .string(player), "to": .int(b.speedValue)]))
+            }
+            if a.enduringStory != b.enduringStory {
+                events.append(GameLogEvent(type: "enduring_story", payload: ["player": .string(player), "value": .bool(b.enduringStory)]))
+            }
             if a.commanderTax != b.commanderTax {
                 events.append(GameLogEvent(type: "commander_tax", payload: ["player": .string(player), "to": .int(b.commanderTax)]))
             }
@@ -212,6 +218,10 @@ public enum GameLog {
                     "to": .int(nTotal),
                 ]))
             }
+        }
+
+        if prev.dayNight != next.dayNight {
+            events.append(GameLogEvent(type: "day_night", payload: ["value": .string(next.dayNight?.rawValue ?? "neither")]))
         }
 
         return events

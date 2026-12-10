@@ -15,6 +15,9 @@ import { useId } from 'react';
 import { Stack, Tooltip, Typography, SvgIcon } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import InitiativeIcon from '@mui/icons-material/Castle';
+import StoryIcon from '@mui/icons-material/HistoryEdu';
+import { MAX_SPEED } from '@/lib/types';
+import { SPEED_RED, STORY_AMBER } from './counterEffects';
 import { CrownIcon } from './MonarchCrown';
 import { CounterGlyph } from './CounterGlyph';
 import { lifeColor } from '@/game-manager/lifeColor';
@@ -89,6 +92,9 @@ export function PlayerStatusBadges({
       {showAbilities && player.hasCitysBlessing && (
         <Tooltip title="City's Blessing" placement="top" slotProps={tooltipSlotProps} arrow><span><CityIcon active sx={{ fontSize: size }} /></span></Tooltip>
       )}
+      {showAbilities && player.hasEnduringStory && (
+        <Tooltip title="Enduring Story" placement="top" slotProps={tooltipSlotProps} arrow><StoryIcon sx={{ fontSize: size, color: STORY_AMBER }} /></Tooltip>
+      )}
       {showAbilities && player.hasInitiative && (
         <Tooltip title="Initiative" placement="top" slotProps={tooltipSlotProps} arrow><InitiativeIcon sx={{ fontSize: size, color: '#4FC3F7' }} /></Tooltip>
       )}
@@ -124,6 +130,14 @@ export function PlayerStatusBadges({
           <Stack direction="row" alignItems="center" spacing={0.2}>
             <CounterGlyph kind="xp" size={size} />
             <Typography sx={numSx(player.experience > 0 ? '#DAA520' : 'text.disabled')}>{player.experience}</Typography>
+          </Stack>
+        </Tooltip>
+      )}
+      {(player.speed ?? 0) > 0 && (
+        <Tooltip title={player.speed === MAX_SPEED ? 'Max Speed!' : `Speed: ${player.speed}`} placement="top" slotProps={tooltipSlotProps} arrow>
+          <Stack direction="row" alignItems="center" spacing={0.2}>
+            <CounterGlyph kind="speed" size={size} speed={player.speed} />
+            <Typography sx={numSx(SPEED_RED)}>{player.speed === MAX_SPEED ? 'MAX!' : player.speed}</Typography>
           </Stack>
         </Tooltip>
       )}

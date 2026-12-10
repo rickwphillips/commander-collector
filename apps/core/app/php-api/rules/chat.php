@@ -213,6 +213,9 @@ function formatPlayerStateLine(array $player): string {
     if (!empty($player['experience'])) {
         $parts[] = "{$player['experience']} experience";
     }
+    if (!empty($player['speed'])) {
+        $parts[] = (int)$player['speed'] >= 4 ? 'max speed (4)' : "speed {$player['speed']}";
+    }
     if (!empty($player['commanderTax'])) {
         $tax = (int)$player['commanderTax'] * 2;
         $parts[] = "commander tax +{$tax}";
@@ -221,6 +224,7 @@ function formatPlayerStateLine(array $player): string {
     if (!empty($player['isMonarch'])) $badges[] = 'Monarch';
     if (!empty($player['hasInitiative'])) $badges[] = 'Initiative';
     if (!empty($player['hasCitysBlessing'])) $badges[] = "City's Blessing";
+    if (!empty($player['hasEnduringStory'])) $badges[] = 'Enduring Story';
     if ($badges) $parts[] = implode(', ', $badges);
     if (!empty($player['isEliminated'])) $parts[] = 'eliminated';
     if (!empty($player['isConceded'])) $parts[] = 'conceded';
@@ -256,6 +260,9 @@ function formatHeadStateLine(array $player): string {
     if (!empty($player['experience'])) {
         $parts[] = "{$player['experience']} experience";
     }
+    if (!empty($player['speed'])) {
+        $parts[] = (int)$player['speed'] >= 4 ? 'max speed (4)' : "speed {$player['speed']}";
+    }
     if (!empty($player['commanderTax'])) {
         $tax = (int)$player['commanderTax'] * 2;
         $parts[] = "commander tax +{$tax}";
@@ -264,6 +271,7 @@ function formatHeadStateLine(array $player): string {
     if (!empty($player['isMonarch'])) $badges[] = 'Monarch';
     if (!empty($player['hasInitiative'])) $badges[] = 'Initiative';
     if (!empty($player['hasCitysBlessing'])) $badges[] = "City's Blessing";
+    if (!empty($player['hasEnduringStory'])) $badges[] = 'Enduring Story';
     if ($badges) $parts[] = implode(', ', $badges);
     if (!empty($player['isEliminated'])) $parts[] = 'eliminated';
     if (!empty($player['isConceded'])) $parts[] = 'conceded';

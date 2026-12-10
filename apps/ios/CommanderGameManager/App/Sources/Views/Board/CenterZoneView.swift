@@ -210,11 +210,13 @@ struct CenterZoneView: View {
         HStack(spacing: 4) {
             cornerButton("list.bullet.rectangle") { showLog = true }.accessibilityIdentifier("openLog")
             rulesButton.accessibilityIdentifier("openRules")
+            dayNightButton
             Spacer(minLength: 2)
             VStack(spacing: 0) {
                 Text("Turn \(state.turnNumber)").font(.system(size: 17, weight: .black)).foregroundStyle(Color.accentColor).accessibilityIdentifier("turnLabel")
                 turnTitle(size: 11).lineLimit(1)
                 if showsTurnPlayers { Text(turnPlayerLabel).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1) }
+                dayNightLabel(size: 9)
             }
             .frame(maxWidth: 170)
             NextTurnButton(remaining: remaining, compact: true, tipSignal: session.previousTurnSignal, onNext: { session.dispatch(.passTurn) }, onPrev: { session.dispatch(.prevTurn) })
@@ -230,6 +232,7 @@ struct CenterZoneView: View {
             Text("Turn \(state.turnNumber)").font(.system(size: 26, weight: .black)).foregroundStyle(Color.accentColor).accessibilityIdentifier("turnLabel")
             turnTitle(size: 12).lineLimit(2).multilineTextAlignment(.center)
             if showsTurnPlayers { Text(turnPlayerLabel).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+            dayNightLabel(size: 11)
         }
         .frame(width: 110)
         .fixedSize()
@@ -243,6 +246,8 @@ struct CenterZoneView: View {
                 cornerButton("gearshape") { panel = .settings }.accessibilityIdentifier("openSettings")
             }
             Spacer()
+            // Day and night belong to a game in play.
+            if session.isPlaying { HStack { dayNightButton; Spacer() }; Spacer() }
             HStack {
                 rulesButton.accessibilityIdentifier("openRules")
                 Spacer()
@@ -250,6 +255,26 @@ struct CenterZoneView: View {
             }
         }
         .padding(6)
+    }
+
+    /// DAY or NIGHT in words under the turn, while it is one of them:
+    /// outlined like the Next Turn button, yellow by day and purple by night.
+    /// It sits inside each turn block, so it turns to face that side.
+    @ViewBuilder private func dayNightLabel(size: CGFloat) -> some View {
+        if let phase = state.dayNight {
+            let color = phase == .day ? Theme.daySun : Theme.nightPurple
+            Text(phase == .day ? "DAY" : "NIGHT")
+                .font(.system(size: size, weight: .heavy)).kerning(1.5)
+                .foregroundStyle(color)
+                .padding(.horizontal, size * 0.7).padding(.vertical, size * 0.25)
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(color, lineWidth: 1.5))
+                .padding(.top, 3)
+                .accessibilityIdentifier("dayNightLabel")
+        }
+    }
+
+    private var dayNightButton: some View {
+        DayNightButton(phase: state.dayNight) { session.dispatch(.setDayNight($0)) }
     }
 
     /// Ask / restore the Rules Guru: tinted while a chat is minimised,

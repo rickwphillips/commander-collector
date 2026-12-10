@@ -12,8 +12,8 @@ struct StateMenuOverlay: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.compactTable) private var compact
     @State private var rulesOpen: String?
-    /// Row height: a phone seat fits the five rows only with half the padding.
-    private var rowPad: CGFloat { compact ? 5 : 10 }
+    /// Row height: a phone seat fits the six rows only with slim padding.
+    private var rowPad: CGFloat { compact ? 3 : 10 }
 
     private var p: PlayerState { session.state.players[idx] }
     private var confirming: Bool { overlay == .concedeConfirm }
@@ -33,6 +33,10 @@ struct StateMenuOverlay: View {
                     Divider()
                     statusRow("City's Blessing", color: Theme.cityPurple, active: p.hasCitysBlessing, rules: RulesText.citysBlessing, glyph: AnyView(CityGlyph(active: p.hasCitysBlessing).frame(width: 18, height: 18))) {
                         session.dispatch(.toggleCitysBlessing(playerIdx: idx))
+                    }
+                    Divider()
+                    statusRow("Enduring Story", color: Theme.storyAmber, active: p.enduringStory, rules: RulesText.enduringStory, glyph: AnyView(StoryGlyph(active: p.enduringStory).frame(width: 18, height: 18))) {
+                        session.dispatch(.toggleEnduringStory(playerIdx: idx))
                     }
                     Divider()
                     concedeRow

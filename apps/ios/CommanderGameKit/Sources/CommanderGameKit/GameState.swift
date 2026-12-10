@@ -52,6 +52,17 @@ public struct PlayerState: Codable, Hashable, Sendable {
     public var eliminatedTurn: Int?
     /// 2HG only: team 1 or 2. nil in standard games.
     public var teamNumber: Int?
+    /// Start your engines! (CR 702.179): 1 to 4, where 4 is max speed. nil
+    /// while the player has no speed. Absent from web states.
+    public var speed: Int?
+    /// The Hobbit's storied: kept for the rest of the game once earned. Absent
+    /// from web states.
+    public var hasEnduringStory: Bool?
+
+    public static let maxSpeed = 4
+    public var speedValue: Int { speed ?? 0 }
+    public var hasMaxSpeed: Bool { speedValue >= Self.maxSpeed }
+    public var enduringStory: Bool { hasEnduringStory ?? false }
 
     public init(
         playerId: String, deckId: String, playerName: String, deckName: String,
@@ -59,7 +70,7 @@ public struct PlayerState: Codable, Hashable, Sendable {
         life: Int = 40, poison: Int = 0, commanderTax: Int = 0, partnerCommanderTax: Int = 0,
         isMonarch: Bool = false, hasInitiative: Bool = false, hasCitysBlessing: Bool = false,
         energy: Int = 0, experience: Int = 0, isEliminated: Bool = false, isConceded: Bool = false,
-        eliminatedTurn: Int? = nil, teamNumber: Int? = nil
+        eliminatedTurn: Int? = nil, teamNumber: Int? = nil, speed: Int? = nil, hasEnduringStory: Bool? = nil
     ) {
         self.playerId = playerId; self.deckId = deckId; self.playerName = playerName
         self.deckName = deckName; self.commander = commander; self.partner = partner
@@ -69,6 +80,7 @@ public struct PlayerState: Codable, Hashable, Sendable {
         self.hasCitysBlessing = hasCitysBlessing; self.energy = energy; self.experience = experience
         self.isEliminated = isEliminated; self.isConceded = isConceded
         self.eliminatedTurn = eliminatedTurn; self.teamNumber = teamNumber
+        self.speed = speed; self.hasEnduringStory = hasEnduringStory
     }
 }
 
@@ -138,6 +150,10 @@ public struct CommanderDamageMap: Hashable, Sendable, Codable {
     }
 }
 
+/// Day and night are designations the game itself has (CR 731); a game starts
+/// with neither.
+public enum DayNight: String, Codable, Sendable, Hashable { case day, night }
+
 /// The whole table. Mirrors `GameManagerState` on the web minus the server
 /// live-session fields (sessionCode, sessionSeats, viewerMap, viewingPlayerIdx),
 /// which have no meaning when the game runs on the device.
@@ -162,13 +178,16 @@ public struct GameState: Hashable, Sendable, Codable {
     public var firstPlayerIdx: Int?
     /// Seat → last heartbeat timestamp (ms) from a remote seat.
     public var remoteCheckins: [String: Double]?
+    /// nil while it is neither day nor night. Absent from web states.
+    public var dayNight: DayNight?
 
     public init(
         players: [PlayerState], commanderDamage: CommanderDamageMap? = nil,
         currentPlayerIdx: Int = 0, turnNumber: Int = 1, startingLife: Int = 40,
         phase: GamePhase = .playing, turnTimerSeconds: Int = 300, turnStartTime: Double = 0,
         notes: String = "", gameType: GameType? = nil, teamNames: [Int: String]? = nil,
-        firstPlayerIdx: Int? = nil, remoteCheckins: [String: Double]? = nil, onePilotPerTeam: Bool? = nil
+        firstPlayerIdx: Int? = nil, remoteCheckins: [String: Double]? = nil, onePilotPerTeam: Bool? = nil,
+        dayNight: DayNight? = nil
     ) {
         self.players = players
         self.commanderDamage = commanderDamage ?? .empty(seatCount: players.count)
@@ -178,6 +197,7 @@ public struct GameState: Hashable, Sendable, Codable {
         self.notes = notes; self.gameType = gameType; self.teamNames = teamNames
         self.firstPlayerIdx = firstPlayerIdx; self.remoteCheckins = remoteCheckins
         self.onePilotPerTeam = onePilotPerTeam
+        self.dayNight = dayNight
     }
 
     public var isTwoHeadedGiant: Bool { gameType == .twoHeadedGiant }
@@ -191,7 +211,7 @@ public struct GameState: Hashable, Sendable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case players, commanderDamage, currentPlayerIdx, turnNumber, startingLife, phase
-        case turnTimerSeconds, turnStartTime, notes, gameType, teamNames, firstPlayerIdx, remoteCheckins, onePilotPerTeam
+        case turnTimerSeconds, turnStartTime, notes, gameType, teamNames, firstPlayerIdx, remoteCheckins, onePilotPerTeam, dayNight
     }
 
     public init(from decoder: Decoder) throws {
@@ -214,6 +234,7 @@ public struct GameState: Hashable, Sendable, Codable {
         firstPlayerIdx = try c.decodeIfPresent(Int.self, forKey: .firstPlayerIdx)
         remoteCheckins = try c.decodeIfPresent([String: Double].self, forKey: .remoteCheckins)
         onePilotPerTeam = try c.decodeIfPresent(Bool.self, forKey: .onePilotPerTeam)
+        dayNight = try c.decodeIfPresent(DayNight.self, forKey: .dayNight)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -234,6 +255,7 @@ public struct GameState: Hashable, Sendable, Codable {
         try c.encodeIfPresent(firstPlayerIdx, forKey: .firstPlayerIdx)
         try c.encodeIfPresent(remoteCheckins, forKey: .remoteCheckins)
         try c.encodeIfPresent(onePilotPerTeam, forKey: .onePilotPerTeam)
+        try c.encodeIfPresent(dayNight, forKey: .dayNight)
     }
 }
 

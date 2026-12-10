@@ -1,4 +1,5 @@
 import type { GameLogEntry } from '@/lib/types';
+import { MAX_SPEED } from '@/lib/types';
 
 // Render one game-log entry as a readable line. Shared by the in-game viewer
 // (CenterZone) and the game details page.
@@ -40,6 +41,12 @@ export function describeLogEntry(entry: GameLogEntry): string {
       return `${str('player')} energy → ${str('to')}`;
     case 'experience_change':
       return `${str('player')} experience → ${str('to')}`;
+    case 'speed_change':
+      return `${str('player')} speed → ${num('to') === MAX_SPEED ? 'max speed' : str('to')}`;
+    case 'enduring_story':
+      return `${str('player')} ${p.value ? 'gained' : 'lost'} an Enduring Story`;
+    case 'day_night':
+      return p.value === 'neither' ? 'It is neither day nor night' : `It becomes ${str('value')}`;
     case 'commander_tax':
       return `${str('player')} commander tax → ${str('to')}`;
     case 'monarch':

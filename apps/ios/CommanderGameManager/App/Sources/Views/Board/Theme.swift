@@ -14,6 +14,11 @@ enum Theme {
     static let cityMagenta = Color(hex: 0xE040FB)
     static let cityIndigo = Color(hex: 0x311B92)
     static let dealtOrange = Color(hex: 0xE67E22)
+    static let speedRed = Color(hex: 0xFF5A36)
+    static let storyAmber = Color(hex: 0xD9A066)
+    static let daySun = Color(hex: 0xFFC83D)
+    static let nightMoon = Color(hex: 0xB9C8FF)
+    static let nightPurple = Color(hex: 0xB388FF)
 
     /// Panel and table backgrounds (web: #2A1F14 / #FFF8F0 and #1A1410 / #FFF8F0).
     static func panelBackground(_ scheme: ColorScheme) -> Color {
@@ -118,6 +123,9 @@ enum RulesText {
     static let monarch = "Draw a card at the beginning of your end step. Whenever a creature deals combat damage to you, its controller becomes the monarch."
     static let initiative = "When you take the initiative, venture into the Undercity. At the beginning of your upkeep, venture into the Undercity. Whenever a creature deals combat damage to you, its controller takes the initiative."
     static let citysBlessing = "You have the city's blessing for the rest of the game. Gained when you control ten or more permanents; it persists even if that number later drops below ten."
+    static let speed = "Start your engines! Your speed starts at 1. Once on each of your turns, when one or more opponents lose life, your speed goes up by 1, to a maximum of 4."
+    static let maxSpeed = "Max speed! Your speed is 4 and can't go any higher."
+    static let enduringStory = "You have an enduring story for the rest of the game. Gained when you control a permanent with storied and three or more artifacts, legendary permanents and/or Sagas; nothing can take it away."
     static func commanderTax(name: String, tax: Int) -> String {
         "\(name) tax: cast \(tax)× (+\(tax * 2) generic mana)"
     }

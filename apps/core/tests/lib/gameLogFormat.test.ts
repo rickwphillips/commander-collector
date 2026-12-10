@@ -71,6 +71,15 @@ describe('describeLogEntry', () => {
     );
   });
 
+  it('describes speed, enduring story and day/night', () => {
+    expect(describeLogEntry(entry('speed_change', { player: 'A', to: 2 }))).toBe('A speed → 2');
+    expect(describeLogEntry(entry('speed_change', { player: 'A', to: 4 }))).toBe('A speed → max speed');
+    expect(describeLogEntry(entry('enduring_story', { player: 'A', value: true }))).toBe('A gained an Enduring Story');
+    expect(describeLogEntry(entry('enduring_story', { player: 'A', value: false }))).toBe('A lost an Enduring Story');
+    expect(describeLogEntry(entry('day_night', { value: 'night' }))).toBe('It becomes night');
+    expect(describeLogEntry(entry('day_night', { value: 'neither' }))).toBe('It is neither day nor night');
+  });
+
   it('describes monarch / initiative / citys_blessing toggles', () => {
     expect(describeLogEntry(entry('monarch', { player: 'A', value: true }))).toBe('A became Monarch');
     expect(describeLogEntry(entry('monarch', { player: 'A', value: false }))).toBe('A lost Monarch');

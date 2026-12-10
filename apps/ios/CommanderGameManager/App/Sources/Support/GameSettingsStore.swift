@@ -19,6 +19,9 @@ final class GameSettingsStore {
     var animationsEnabled: Bool { didSet { save() } }
     /// Local only: whether the board bug may visit. It also needs Motion on.
     var bugsEnabled: Bool { didSet { save() } }
+    /// Local only: a four-player free-for-all seats two players along each
+    /// long edge (as Two-Headed Giant does) instead of one on every side.
+    var pairedSeating: Bool { didSet { save() } }
     /// Bugs are checked for and sent in only while both switches are on.
     var bugsAllowed: Bool { bugsEnabled && animationsEnabled }
     /// True while the effects fade out (Motion off) or come back in (Motion
@@ -54,6 +57,7 @@ final class GameSettingsStore {
         darkMode = defaults.object(forKey: "settings.dark") as? Bool ?? true
         animationsEnabled = defaults.object(forKey: "settings.motion") as? Bool ?? true
         bugsEnabled = defaults.object(forKey: "settings.bugs") as? Bool ?? true
+        pairedSeating = defaults.bool(forKey: "settings.pairedSeating")
         showPlayerNamesInCmdDamage = Set(defaults.stringArray(forKey: "settings.cmdShowPlayer") ?? [])
         loaded = true
         SoundService.shared.enabled = soundEnabled
@@ -68,6 +72,7 @@ final class GameSettingsStore {
         defaults.set(darkMode, forKey: "settings.dark")
         defaults.set(animationsEnabled, forKey: "settings.motion")
         defaults.set(bugsEnabled, forKey: "settings.bugs")
+        defaults.set(pairedSeating, forKey: "settings.pairedSeating")
         defaults.set(Array(showPlayerNamesInCmdDamage), forKey: "settings.cmdShowPlayer")
     }
 

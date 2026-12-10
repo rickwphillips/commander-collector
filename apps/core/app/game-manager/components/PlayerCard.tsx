@@ -21,6 +21,8 @@ import SmartphoneIcon from '@mui/icons-material/Smartphone';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
+import StoryIcon from '@mui/icons-material/HistoryEdu';
+import MaxSpeedIcon from '@mui/icons-material/SportsScore';
 import { QRCodeSVG } from 'qrcode.react';
 import { useCommanderPreview } from './useCommanderPreview';
 import { ASSET_BASE, remoteQrOrigin } from '@/lib/api';
@@ -33,11 +35,13 @@ import { CounterGlyph, XP_ICON_SRC } from './CounterGlyph';
 import { XpBadge } from './XpBadge';
 import { LifeTotal } from './LifeTotal';
 import { useXpKeyframes } from './PlayerCard.keyframes';
-import { xpGlowFor, energyGlowFor, counterValueSx, poisonBlur } from './counterEffects';
+import { xpGlowFor, energyGlowFor, counterValueSx, poisonBlur, speedLabel, SPEED_RED, STORY_AMBER, MAX_SPEED_RULES, ENDURING_STORY_RULES } from './counterEffects';
+import { MAX_SPEED } from '@/lib/types';
 import { PoisonOverlay } from './PoisonOverlay';
 import { LifeCracks } from './LifeCracks';
 import { CityBlessing } from './CityBlessing';
 import { InitiativeTorch } from './InitiativeTorch';
+import { EnduringStory } from './EnduringStory';
 import { CrownIcon, MonarchCrown, monarchCrownAnim } from './MonarchCrown';
 import { CommanderDamageRow } from './CommanderDamageRow';
 import { EliminatedOverlay } from './EliminatedOverlay';
@@ -221,9 +225,11 @@ export interface PlayerCardProps {
   onCommanderTaxChange: (idx: number, delta: number, isPartner?: boolean) => void;
   onEnergyChange: (idx: number, delta: number) => void;
   onExperienceChange: (idx: number, delta: number) => void;
+  onSpeedChange?: (idx: number, delta: number) => void;
   onToggleMonarch: (idx: number) => void;
   onToggleInitiative: (idx: number) => void;
   onToggleCitysBlessing: (idx: number) => void;
+  onToggleEnduringStory?: (idx: number) => void;
   onCommanderDamageChange: (targetIdx: number, sourceIdx: number, isPartner: boolean, delta: number) => void;
   onEliminate: (idx: number) => void;
   onUndoEliminate: (idx: number) => void;
@@ -309,9 +315,11 @@ function arePlayerCardPropsEqual(prev: PlayerCardProps, next: PlayerCardProps): 
     prev.onCommanderTaxChange === next.onCommanderTaxChange &&
     prev.onEnergyChange === next.onEnergyChange &&
     prev.onExperienceChange === next.onExperienceChange &&
+    prev.onSpeedChange === next.onSpeedChange &&
     prev.onToggleMonarch === next.onToggleMonarch &&
     prev.onToggleInitiative === next.onToggleInitiative &&
     prev.onToggleCitysBlessing === next.onToggleCitysBlessing &&
+    prev.onToggleEnduringStory === next.onToggleEnduringStory &&
     prev.onCommanderDamageChange === next.onCommanderDamageChange &&
     prev.onEliminate === next.onEliminate &&
     prev.onUndoEliminate === next.onUndoEliminate &&
@@ -335,9 +343,9 @@ function PlayerCardImpl(props: PlayerCardProps) {
     isCurrentPlayer, highlightMode, isHighlighted, isWarning,
     seatCode, remoteConnected, remoteMode, soundEnabled, themeMode,
     lifeKillOpponents, onLifeKillSelect, poisonKillOpponents, onPoisonKillSelect,
-    onLifeChange, onPoisonChange, onEnergyChange, onExperienceChange, onCommanderTaxChange,
+    onLifeChange, onPoisonChange, onEnergyChange, onExperienceChange, onSpeedChange, onCommanderTaxChange,
     handleCmdDmgChange,
-    onToggleMonarch, onToggleInitiative, onToggleCitysBlessing,
+    onToggleMonarch, onToggleInitiative, onToggleCitysBlessing, onToggleEnduringStory,
     onEliminate, onUndoEliminate, onPassTurn, onPrevTurn,
     onSwitchToPlayer,
     onToggleSound, onToggleTheme, onOpenChat, onOpenLog, onToggleFullscreen,
@@ -639,6 +647,29 @@ function PlayerCardImpl(props: PlayerCardProps) {
                     onPointerLeave={cancelLongPress}
                     onPointerCancel={cancelLongPress}
                     sx={{ fontSize: sizes.fsHeaderIcon, cursor: 'pointer' }}
+                  />
+                </Tooltip>
+              )}
+              {player.hasEnduringStory && (
+                <Tooltip open={rulesOpenLabel === 'h:Enduring Story'} onClose={() => setRulesOpenLabel(null)} title={<Typography sx={{ fontSize: 12, maxWidth: 240 }}>{ENDURING_STORY_RULES}</Typography>} placement={position.ttHeaderPlacement} arrow disableHoverListener disableFocusListener disableTouchListener slotProps={position.ttHeaderSlotProps}>
+                  <StoryIcon
+                    aria-label="Enduring Story"
+                    onClick={guardClick(() => toggleRules('h:Enduring Story'))}
+                    onPointerDown={(e) => { e.stopPropagation(); startLongPress('off-enduring-story', () => onToggleEnduringStory?.(playerIdx)); }}
+                    onPointerUp={cancelLongPress}
+                    onPointerLeave={cancelLongPress}
+                    onPointerCancel={cancelLongPress}
+                    sx={{ fontSize: sizes.fsHeaderIcon, color: STORY_AMBER, cursor: 'pointer' }}
+                  />
+                </Tooltip>
+              )}
+              {/* Max speed is read off the Speed counter; the flag only explains it. */}
+              {(player.speed ?? 0) >= MAX_SPEED && (
+                <Tooltip open={rulesOpenLabel === 'h:Max Speed'} onClose={() => setRulesOpenLabel(null)} title={<Typography sx={{ fontSize: 12, maxWidth: 240 }}>{MAX_SPEED_RULES}</Typography>} placement={position.ttHeaderPlacement} arrow disableHoverListener disableFocusListener disableTouchListener slotProps={position.ttHeaderSlotProps}>
+                  <MaxSpeedIcon
+                    aria-label="Max Speed!"
+                    onClick={guardClick(() => toggleRules('h:Max Speed'))}
+                    sx={{ fontSize: sizes.fsHeaderIcon, color: SPEED_RED, cursor: 'pointer' }}
                   />
                 </Tooltip>
               )}
@@ -982,6 +1013,12 @@ function PlayerCardImpl(props: PlayerCardProps) {
                   <Typography sx={{ fontSize: 11, color: '#DAA520', fontWeight: 700, lineHeight: 1 }}>{player.experience}</Typography>
                 </Box>
               )}
+              {(player.speed ?? 0) > 0 && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
+                  <CounterGlyph kind="speed" size={12} speed={player.speed} />
+                  <Typography sx={{ fontSize: 11, color: SPEED_RED, fontWeight: 700, lineHeight: 1 }}>{player.speed}</Typography>
+                </Box>
+              )}
               {player.poison > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
                   <Box sx={{ width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1024,13 +1061,15 @@ function PlayerCardImpl(props: PlayerCardProps) {
               ...(player.partner ? [[player.partner.name, player.partnerCommanderTax, () => onCommanderTaxChange(playerIdx, -1, true), () => onCommanderTaxChange(playerIdx, 1, true), () => onCommanderTaxChange(playerIdx, -5, true), () => onCommanderTaxChange(playerIdx, 5, true), player.partnerCommanderTax > 0 ? 'warning.main' : 'text.disabled', player.partnerCommanderTax]] as [string, number, () => void, () => void, () => void, () => void, string, number | null][] : []),
               ['Energy', player.energy, () => onEnergyChange(playerIdx, -1), () => onEnergyChange(playerIdx, 1), () => onEnergyChange(playerIdx, -5), () => onEnergyChange(playerIdx, 5), player.energy > 0 ? 'primary.main' : 'text.disabled', null],
               ['Experience', player.experience, () => onExperienceChange(playerIdx, -1), () => onExperienceChange(playerIdx, 1), () => onExperienceChange(playerIdx, -5), () => onExperienceChange(playerIdx, 5), player.experience > 0 ? 'primary.main' : 'text.disabled', null],
+              ['Speed', player.speed ?? 0, () => onSpeedChange?.(playerIdx, -1), () => onSpeedChange?.(playerIdx, 1), () => onSpeedChange?.(playerIdx, -5), () => onSpeedChange?.(playerIdx, 5), (player.speed ?? 0) > 0 ? SPEED_RED : 'text.disabled', null],
               ['Poison', player.poison, () => onPoisonChange(playerIdx, -1), () => onPoisonChange(playerIdx, 1), () => onPoisonChange(playerIdx, -5), () => onPoisonChange(playerIdx, 5), player.poison >= 10 ? 'error.main' : player.poison > 0 ? 'warning.main' : 'text.disabled', null],
             ] as [string, number, () => void, () => void, () => void, () => void, string, number | null][]).map(([label, value, onDec, onInc, onDec5, onInc5, color, medallionTax]) => {
               const blurSx = poisonBlur(poisonProgress);
               // Per-value effects are shared with TeamPanel via counterValueSx:
               // poison blur, the poison danger pulse (9 for singles), XP glow/shimmer.
               const kind = label === 'Poison' ? 'poison' : label === 'Energy' ? 'energy' : label === 'Experience' ? 'xp' : 'other';
-              const valueSx = counterValueSx(kind, value, poisonProgress, { xpGlow, xpShimmerAnim }, POISON_DANGER_SINGLES);
+              const maxSpeed = label === 'Speed' && value >= MAX_SPEED;
+              const valueSx = { ...counterValueSx(kind, value, poisonProgress, { xpGlow, xpShimmerAnim }, POISON_DANGER_SINGLES), ...(maxSpeed && { textShadow: `0 0 8px ${SPEED_RED}` }) };
               // Structured label: the component composes the icon + text itself, so
               // the caller only supplies the icon node (glyph) and the text (label).
               // labelSx flexes the label so the − value + line up across rows and
@@ -1039,12 +1078,13 @@ function PlayerCardImpl(props: PlayerCardProps) {
                 label === 'Poison' ? <CounterGlyph kind="poison" size={sizes.fsSourceName} poison={player.poison} />
                 : label === 'Energy' ? <CounterGlyph kind="energy" size={sizes.fsSourceName} />
                 : label === 'Experience' ? <CounterGlyph kind="xp" size={sizes.fsSourceName} />
+                : label === 'Speed' ? <CounterGlyph kind="speed" size={sizes.fsSourceName} speed={value} />
                 : medallionTax !== null ? <CounterGlyph kind="tax" size={sizes.fsSourceName} taxValue={medallionTax} />
                 : undefined;
               return (
               <StepperControl
                 key={label}
-                label={label}
+                label={label === 'Speed' ? speedLabel(value) : label}
                 glyph={glyphNode}
                 labelFont={sizes.fsSourceName}
                 // Remote landscape: hide the counter's text label (keep the glyph)
@@ -1052,7 +1092,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
                 labelSx={{ flex: 1, ...blurSx, ...(remoteMode && { '@media (orientation: landscape)': { '& > .MuiTypography-root': { display: 'none' } } }) }}
                 glass={glassActive}
                 value={value}
-                max={label === 'Poison' ? 10 : undefined}
+                max={label === 'Poison' ? 10 : label === 'Speed' ? MAX_SPEED : undefined}
                 maxFont={sizes.fsSourceName}
                 // Poison carries a "/10"; the other counters reserve the same
                 // trailing width so every row's − value + column stays aligned.
@@ -1206,6 +1246,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
               { label: 'Monarch', icon: <CrownIcon sx={{ fontSize: 18, color: player.isMonarch ? '#DAA520' : 'inherit' }} />, active: player.isMonarch, color: '#DAA520', toggle: () => { onToggleMonarch(playerIdx); setStateMenuOpen(false); }, rulesText: 'Draw a card at the beginning of your end step. Whenever a creature deals combat damage to you, its controller becomes the monarch.' },
               { label: 'Initiative', icon: <InitiativeIcon sx={{ fontSize: 18 }} />, active: player.hasInitiative, color: '#4FC3F7', toggle: () => { onToggleInitiative(playerIdx); setStateMenuOpen(false); }, rulesText: "When you take the initiative, venture into the Undercity. At the beginning of your upkeep, venture into the Undercity. Whenever a creature deals combat damage to you, its controller takes the initiative." },
               { label: "City's Blessing", icon: <CityIcon active={player.hasCitysBlessing} sx={{ fontSize: 18 }} />, active: player.hasCitysBlessing, color: '#7851A9', toggle: () => { onToggleCitysBlessing(playerIdx); setStateMenuOpen(false); }, rulesText: "You have the city&apos;s blessing for the rest of the game. Gained when you control ten or more permanents — it persists even if that number later drops below ten." },
+              { label: 'Enduring Story', icon: <StoryIcon sx={{ fontSize: 18 }} />, active: !!player.hasEnduringStory, color: STORY_AMBER, toggle: () => { onToggleEnduringStory?.(playerIdx); setStateMenuOpen(false); }, rulesText: ENDURING_STORY_RULES },
             ] as { label: string; icon: React.ReactNode; active: boolean; color: string; toggle: () => void; rulesText: string }[]).map(({ label, icon, active, color, toggle, rulesText }) => (
               <Box key={label} onClick={toggle} sx={{
                 display: 'flex', alignItems: 'center', gap: 1.25,
@@ -1312,6 +1353,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
 
       {/* ── Initiative torch (shared with TeamPanel) ── */}
       <InitiativeTorch visible={player.hasInitiative} />
+      <EnduringStory visible={!!player.hasEnduringStory} />
 
       {/* ── Phyrexian poison overlay ── */}
       <PoisonOverlay poison={player.poison} poisonProgress={poisonProgress} />

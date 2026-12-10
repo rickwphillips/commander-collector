@@ -15,6 +15,10 @@ public struct LiveGameEvent: Hashable, Sendable, Codable {
         case toggleMonarch(playerIdx: Int)
         case toggleInitiative(playerIdx: Int)
         case toggleCitysBlessing(playerIdx: Int)
+        case speedChange(playerIdx: Int, delta: Int)
+        case toggleEnduringStory(playerIdx: Int)
+        /// nil: neither day nor night.
+        case setDayNight(DayNight?)
         case commanderDamageChange(targetIdx: Int, sourceIdx: Int, isPartner: Bool, delta: Int)
         case eliminate(playerIdx: Int)
         case undoEliminate(playerIdx: Int)
@@ -42,7 +46,7 @@ public struct LiveGameEvent: Hashable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case type, seat, ts, playerIdx, delta, isPartner, targetIdx, sourceIdx, team, name, sourcePlayerIdx
+        case type, seat, ts, playerIdx, delta, isPartner, targetIdx, sourceIdx, team, name, sourcePlayerIdx, value
     }
 
     public var typeName: String {
@@ -55,6 +59,9 @@ public struct LiveGameEvent: Hashable, Sendable, Codable {
         case .toggleMonarch: "toggle_monarch"
         case .toggleInitiative: "toggle_initiative"
         case .toggleCitysBlessing: "toggle_citys_blessing"
+        case .speedChange: "speed_change"
+        case .toggleEnduringStory: "toggle_enduring_story"
+        case .setDayNight: "set_day_night"
         case .commanderDamageChange: "commander_damage_change"
         case .eliminate: "eliminate"
         case .undoEliminate: "undo_eliminate"
@@ -88,6 +95,9 @@ public struct LiveGameEvent: Hashable, Sendable, Codable {
         case "toggle_monarch": kind = .toggleMonarch(playerIdx: try idx())
         case "toggle_initiative": kind = .toggleInitiative(playerIdx: try idx())
         case "toggle_citys_blessing": kind = .toggleCitysBlessing(playerIdx: try idx())
+        case "speed_change": kind = .speedChange(playerIdx: try idx(), delta: try delta())
+        case "toggle_enduring_story": kind = .toggleEnduringStory(playerIdx: try idx())
+        case "set_day_night": kind = .setDayNight(try c.decodeIfPresent(DayNight.self, forKey: .value))
         case "commander_damage_change":
             kind = .commanderDamageChange(
                 targetIdx: try c.decode(Int.self, forKey: .targetIdx),
@@ -114,11 +124,11 @@ public struct LiveGameEvent: Hashable, Sendable, Codable {
         try c.encode(seat, forKey: .seat)
         try c.encode(ts, forKey: .ts)
         switch kind {
-        case .lifeChange(let i, let d), .poisonChange(let i, let d), .energyChange(let i, let d), .experienceChange(let i, let d):
+        case .lifeChange(let i, let d), .poisonChange(let i, let d), .energyChange(let i, let d), .experienceChange(let i, let d), .speedChange(let i, let d):
             try c.encode(i, forKey: .playerIdx); try c.encode(d, forKey: .delta)
         case .commanderTaxChange(let i, let d, let p):
             try c.encode(i, forKey: .playerIdx); try c.encode(d, forKey: .delta); try c.encode(p, forKey: .isPartner)
-        case .toggleMonarch(let i), .toggleInitiative(let i), .toggleCitysBlessing(let i), .eliminate(let i), .undoEliminate(let i):
+        case .toggleMonarch(let i), .toggleInitiative(let i), .toggleCitysBlessing(let i), .toggleEnduringStory(let i), .eliminate(let i), .undoEliminate(let i):
             try c.encode(i, forKey: .playerIdx)
         case .commanderDamageChange(let t, let s, let p, let d):
             try c.encode(t, forKey: .targetIdx); try c.encode(s, forKey: .sourceIdx)
@@ -129,6 +139,8 @@ public struct LiveGameEvent: Hashable, Sendable, Codable {
             try c.encode(team, forKey: .team)
         case .lifeKillAttr(let i, let s), .poisonKillAttr(let i, let s):
             try c.encode(i, forKey: .playerIdx); try c.encode(s, forKey: .sourcePlayerIdx)
+        case .setDayNight(let value):
+            try c.encodeIfPresent(value, forKey: .value)
         case .passTurn, .prevTurn, .checkin, .unknown:
             break
         }

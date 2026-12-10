@@ -39,11 +39,13 @@ enum FocusTarget: Equatable {
     case poison
     case energy
     case experience
+    case speed
     case tax(partner: Bool)
     case commanderDamage(sourceIdx: Int, partner: Bool)
     /// Two-Headed Giant: a named pilot's own counter.
     case memberEnergy(idx: Int)
     case memberExperience(idx: Int)
+    case memberSpeed(idx: Int)
     case memberTax(idx: Int, partner: Bool)
 
     var id: String {
@@ -52,10 +54,12 @@ enum FocusTarget: Equatable {
         case .poison: "poison"
         case .energy: "energy"
         case .experience: "xp"
+        case .speed: "speed"
         case .tax(let p): "tax-\(p)"
         case .commanderDamage(let s, let p): "cmd-\(s)-\(p)"
         case .memberEnergy(let i): "m-energy-\(i)"
         case .memberExperience(let i): "m-xp-\(i)"
+        case .memberSpeed(let i): "m-speed-\(i)"
         case .memberTax(let i, let p): "m-tax-\(i)-\(p)"
         }
     }

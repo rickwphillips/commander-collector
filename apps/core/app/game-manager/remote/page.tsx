@@ -282,6 +282,14 @@ function RemotePageInner() {
     sendEvent({ type: 'toggle_citys_blessing', playerIdx: idx });
   }, [sendEvent]);
 
+  const handleSpeedChange = useCallback((idx: number, delta: number) => {
+    sendEvent({ type: 'speed_change', playerIdx: idx, delta });
+  }, [sendEvent]);
+
+  const handleToggleEnduringStory = useCallback((idx: number) => {
+    sendEvent({ type: 'toggle_enduring_story', playerIdx: idx });
+  }, [sendEvent]);
+
   const handleCommanderDamageChange = useCallback((
     targetIdx: number,
     sourceIdx: number,
@@ -342,6 +350,8 @@ function RemotePageInner() {
         if (p.isMonarch) entry.isMonarch = true;
         if (p.hasInitiative) entry.hasInitiative = true;
         if (p.hasCitysBlessing) entry.hasCitysBlessing = true;
+        if (p.speed) entry.speed = p.speed;
+        if (p.hasEnduringStory) entry.hasEnduringStory = true;
         const dmgReceived = state.commanderDamage[idx];
         if (dmgReceived) {
           const dmg: Record<string, number[]> = {};
@@ -539,10 +549,10 @@ function RemotePageInner() {
           onPoisonChange={handlePoisonChange}
           onCommanderTaxChange={handleCommanderTaxChange}
           onEnergyChange={handleEnergyChange}
-          onExperienceChange={handleExperienceChange}
+          onExperienceChange={handleExperienceChange} onSpeedChange={handleSpeedChange}
           onToggleMonarch={handleToggleMonarch}
           onToggleInitiative={handleToggleInitiative}
-          onToggleCitysBlessing={handleToggleCitysBlessing}
+          onToggleCitysBlessing={handleToggleCitysBlessing} onToggleEnduringStory={handleToggleEnduringStory}
           onCommanderDamageChange={handleCommanderDamageChange}
           onEliminate={handleEliminate}
           onUndoEliminate={handleUndoEliminate}
@@ -561,10 +571,10 @@ function RemotePageInner() {
         onPoisonChange={handlePoisonChange}
         onCommanderTaxChange={handleCommanderTaxChange}
         onEnergyChange={handleEnergyChange}
-        onExperienceChange={handleExperienceChange}
+        onExperienceChange={handleExperienceChange} onSpeedChange={handleSpeedChange}
         onToggleMonarch={handleToggleMonarch}
         onToggleInitiative={handleToggleInitiative}
-        onToggleCitysBlessing={handleToggleCitysBlessing}
+        onToggleCitysBlessing={handleToggleCitysBlessing} onToggleEnduringStory={handleToggleEnduringStory}
         onCommanderDamageChange={handleCommanderDamageChange}
         onEliminate={handleEliminate}
         onUndoEliminate={handleUndoEliminate}
@@ -624,8 +634,8 @@ function RemotePageInner() {
                 commanderDamage={state.commanderDamage}
                 startingLife={state.startingLife}
                 onLifeChange={noop} onPoisonChange={noop} onCommanderTaxChange={noop}
-                onEnergyChange={noop} onExperienceChange={noop}
-                onToggleMonarch={noop} onToggleInitiative={noop} onToggleCitysBlessing={noop}
+                onEnergyChange={noop} onExperienceChange={noop} onSpeedChange={noop}
+                onToggleMonarch={noop} onToggleInitiative={noop} onToggleCitysBlessing={noop} onToggleEnduringStory={noop}
                 onCommanderDamageChange={noop} onEliminate={noop} onUndoEliminate={noop}
                 highlightMode={false} soundEnabled={false} remoteMode={true}
                 activePlayerIdx={state.currentPlayerIdx}

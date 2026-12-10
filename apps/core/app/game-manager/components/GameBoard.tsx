@@ -15,7 +15,9 @@ import { api } from '@/lib/api';
 import { isSeatFilled } from '@/lib/types';
 import { teamLabel, teamName, otherTeam } from '@/lib/teams';
 import { BracketMismatchBanner } from '@/components/BracketMismatchBanner';
-import type { Player, DeckWithPlayer, PlayerSetup, LiveGameEvent, DistributiveOmit } from '@/lib/types';
+import type { Player, DeckWithPlayer, PlayerSetup, LiveGameEvent, DistributiveOmit, DayNight } from '@/lib/types';
+import { DayNightSky } from './DayNightSky';
+import { useSpeedRevSound } from '../hooks/useSpeedRevSound';
 import type { GameManagerState, PlayerState } from '../types';
 import {
   applyEvent,
@@ -156,6 +158,7 @@ export function GameBoard({
   const [monarchTransfer, setMonarchTransfer] = useState<{ fromPos: string | null; toPos: string | null }>({ fromPos: null, toPos: null });
   const [highlightMode, setHighlightMode] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  useSpeedRevSound(players.map((p) => p.speed ?? 0), soundEnabled);
   const [viewingPlayerIdx, _setViewingPlayerIdxRaw] = useState<number | null>(null);
   const settingsLoadedRef = useRef(false);
 
@@ -448,6 +451,15 @@ export function GameBoard({
 
   const handleToggleCitysBlessing = (idx: number) =>
     dispatchHostEvent({ type: 'toggle_citys_blessing', playerIdx: idx });
+
+  const handleSpeedChange = (idx: number, delta: number) =>
+    dispatchHostEvent({ type: 'speed_change', playerIdx: idx, delta });
+
+  const handleToggleEnduringStory = (idx: number) =>
+    dispatchHostEvent({ type: 'toggle_enduring_story', playerIdx: idx });
+
+  const handleSetDayNight = (value: DayNight | null) =>
+    dispatchHostEvent({ type: 'set_day_night', value });
 
   const handleCommanderDamageChange = (
     targetIdx: number,
@@ -812,10 +824,10 @@ export function GameBoard({
         onPoisonChange={handlePoisonChange}
         onCommanderTaxChange={handleCommanderTaxChange}
         onEnergyChange={handleEnergyChange}
-        onExperienceChange={handleExperienceChange}
+        onExperienceChange={handleExperienceChange} onSpeedChange={handleSpeedChange}
         onToggleMonarch={handleToggleMonarch}
         onToggleInitiative={handleToggleInitiative}
-        onToggleCitysBlessing={handleToggleCitysBlessing}
+        onToggleCitysBlessing={handleToggleCitysBlessing} onToggleEnduringStory={handleToggleEnduringStory}
         onCommanderDamageChange={handleCommanderDamageChange}
         onEliminate={handleEliminate}
         onUndoEliminate={handleUndoEliminate}
@@ -920,11 +932,11 @@ export function GameBoard({
                 onPoisonChange={handlePoisonChange}
                 onCommanderTaxChange={handleCommanderTaxChange}
                 onEnergyChange={handleEnergyChange}
-                onExperienceChange={handleExperienceChange}
+                onExperienceChange={handleExperienceChange} onSpeedChange={handleSpeedChange}
                 monarchTransfer={monarchTransfer}
                 onToggleMonarch={handleToggleMonarch}
                 onToggleInitiative={handleToggleInitiative}
-                onToggleCitysBlessing={handleToggleCitysBlessing}
+                onToggleCitysBlessing={handleToggleCitysBlessing} onToggleEnduringStory={handleToggleEnduringStory}
                 onCommanderDamageChange={handleCommanderDamageChange}
                 onEliminate={handleEliminate}
                 onUndoEliminate={handleUndoEliminate}
@@ -1015,6 +1027,8 @@ export function GameBoard({
           onNotesChange={(n) => updateState({ notes: n })}
           gameType={state.gameType}
           teamNames={state.teamNames}
+          dayNight={state.dayNight ?? null}
+          onSetDayNight={handleSetDayNight}
           highlightMode={highlightMode}
           onToggleHighlightMode={() => {
             const newVal = !highlightMode;
@@ -1074,6 +1088,8 @@ export function GameBoard({
           </Box>
         );
       })()}
+
+      <DayNightSky phase={state.dayNight ?? null} />
 
       {/* Winner countdown banner */}
       {winner && (winnerCountdown !== null || saveFailed) && (

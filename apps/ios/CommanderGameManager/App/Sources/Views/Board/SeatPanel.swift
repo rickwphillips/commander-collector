@@ -66,6 +66,7 @@ struct SeatPanel: View {
                 // Motion on inserts them fresh, so each starts over.
                 if motion {
                     if player.hasInitiative { InitiativeTorch().transition(.opacity) }
+                    if player.enduringStory { EnduringStory().transition(.opacity) }
                     PoisonOverlay(poison: player.poison, progress: poisonProgress).transition(.opacity)
                     // The scene sits behind the controls, like the web, so no
                     // flag or firework crosses a button.
@@ -214,6 +215,18 @@ struct SeatPanel: View {
                     CityGlyph(active: true)
                 }
             }
+            if player.enduringStory {
+                statusIcon(active: true, size: sz.icon, rules: ("Enduring Story", RulesText.enduringStory), toggle: .toggleEnduringStory(playerIdx: idx)) {
+                    StoryGlyph()
+                }
+            }
+            // Max speed is read off the Speed counter; the flag only explains it.
+            if player.hasMaxSpeed {
+                MaxSpeedGlyph().frame(width: sz.icon, height: sz.icon)
+                    .contentShape(Rectangle())
+                    .onTapGesture { overlay = .rules(title: "Max Speed!", text: RulesText.maxSpeed) }
+                    .accessibilityIdentifier("s\(idx)-status-Max Speed")
+            }
         }
     }
 
@@ -266,7 +279,7 @@ struct SeatPanel: View {
         switch overlay {
         case .snapshot: return .drawer(.commanderDamage)
         case .focus(.commanderDamage): return .drawer(.commanderDamage)
-        case .focus(.poison), .focus(.energy), .focus(.experience), .focus(.tax): return .drawer(.counters)
+        case .focus(.poison), .focus(.energy), .focus(.experience), .focus(.speed), .focus(.tax): return .drawer(.counters)
         default: return nil
         }
     }
@@ -409,6 +422,8 @@ struct SeatPanel: View {
             FocusModal(title: "Energy", value: player.energy, color: player.energy > 0 ? Theme.energyCyan : .primary, onChange: { session.dispatch(.energyChange(playerIdx: idx, delta: $0)) }, onClose: close)
         case .experience:
             FocusModal(title: "Experience", value: player.experience, color: player.experience > 0 ? Theme.gold : .primary, onChange: { session.dispatch(.experienceChange(playerIdx: idx, delta: $0)) }, onClose: close)
+        case .speed:
+            FocusModal(title: player.speedLabel, value: player.speedValue, color: player.speedValue > 0 ? Theme.speedRed : .primary, onChange: { session.dispatch(.speedChange(playerIdx: idx, delta: $0)) }, onClose: close)
         case .tax(let partner):
             FocusModal(title: partner ? (player.partner?.name ?? "Partner") : "Commander Tax", value: partner ? player.partnerCommanderTax : player.commanderTax, color: .orange,
                        onChange: { session.dispatch(.commanderTaxChange(playerIdx: idx, delta: $0, isPartner: partner)) }, onClose: close)
@@ -418,7 +433,7 @@ struct SeatPanel: View {
             FocusModal(title: "CMD Dmg — \(partner ? (source.partner?.name ?? "") : source.commander.name)", value: partner ? dmg.fromPartner : dmg.fromCommander,
                        color: (partner ? dmg.fromPartner : dmg.fromCommander) >= 21 ? Theme.danger : .primary, disableDec: source.isEliminated,
                        onChange: { session.dispatch(.commanderDamageChange(targetIdx: idx, sourceIdx: src, isPartner: partner, delta: $0)) }, onClose: close)
-        case .memberEnergy, .memberExperience, .memberTax:
+        case .memberEnergy, .memberExperience, .memberSpeed, .memberTax:
             EmptyView()
         }
     }

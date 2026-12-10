@@ -7,7 +7,8 @@
  * never overwrite fields (like currentPlayerIdx / turnNumber) that the host
  * may have changed since the remote panel last polled.
  */
-import type { GameManagerState, CommanderDamageMap, LiveGameEvent } from '@/lib/types';
+import type { GameManagerState, CommanderDamageMap, LiveGameEvent, DayNight } from '@/lib/types';
+import { MAX_SPEED } from '@/lib/types';
 
 export const CLOCKWISE: ReadonlyArray<'bottom' | 'left' | 'top' | 'right'> = [
   'bottom',
@@ -238,6 +239,37 @@ export function applyExperienceChange(
     i === idx ? { ...p, experience: Math.max(0, p.experience + delta) } : p,
   );
   return { ...state, players: newPlayers };
+}
+
+/** Speed runs from none (the key is dropped) up to max speed and never past it. */
+export function applySpeedChange(
+  state: GameManagerState,
+  idx: number,
+  delta: number,
+): GameManagerState {
+  const newPlayers = state.players.map((p, i) => {
+    if (i !== idx) return p;
+    const speed = Math.min(MAX_SPEED, Math.max(0, (p.speed ?? 0) + delta));
+    const { speed: _dropped, ...rest } = p;
+    void _dropped;
+    return speed > 0 ? { ...rest, speed } : rest;
+  });
+  return { ...state, players: newPlayers };
+}
+
+export function applyToggleEnduringStory(state: GameManagerState, idx: number): GameManagerState {
+  const newPlayers = state.players.map((p, i) => {
+    if (i !== idx) return p;
+    const { hasEnduringStory, ...rest } = p;
+    return hasEnduringStory ? rest : { ...rest, hasEnduringStory: true };
+  });
+  return { ...state, players: newPlayers };
+}
+
+export function applySetDayNight(state: GameManagerState, value: DayNight | null | undefined): GameManagerState {
+  const { dayNight: _dropped, ...rest } = state;
+  void _dropped;
+  return value ? { ...rest, dayNight: value } : rest;
 }
 
 export function applyToggleMonarch(state: GameManagerState, idx: number): GameManagerState {
@@ -555,6 +587,12 @@ function applyEventInner(state: GameManagerState, event: LiveGameEvent): GameMan
       return applyToggleInitiative(state, event.playerIdx);
     case 'toggle_citys_blessing':
       return applyToggleCitysBlessing(state, event.playerIdx);
+    case 'speed_change':
+      return applySpeedChange(state, event.playerIdx, event.delta);
+    case 'toggle_enduring_story':
+      return applyToggleEnduringStory(state, event.playerIdx);
+    case 'set_day_night':
+      return applySetDayNight(state, event.value);
     case 'commander_damage_change':
       return applyCommanderDamageChange(
         state, event.targetIdx, event.sourceIdx, event.isPartner, event.delta,

@@ -83,3 +83,12 @@ export function counterValueSx(
   }
   return { ...blur };
 }
+
+/** Speed counter colour (the Speed row, the max-speed flag). */
+export const SPEED_RED = '#FF5A36';
+/** What the speed counter is called: the game's own words at each end. */
+export const speedLabel = (speed: number) => (speed >= 4 ? 'Max Speed!' : speed <= 0 ? 'Start Your Engines!' : 'Speed');
+/** Enduring Story colour. */
+export const STORY_AMBER = '#D9A066';
+export const MAX_SPEED_RULES = "Max speed! Your speed is 4 and can't go any higher.";
+export const ENDURING_STORY_RULES = 'You have an enduring story for the rest of the game. Gained when you control a permanent with storied and three or more artifacts, legendary permanents and/or Sagas; nothing can take it away.';

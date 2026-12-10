@@ -72,6 +72,7 @@ struct TeamPanel: View {
                 TeamBackdrop(names: members.map { state.players[$0].commander.name }, revealDelays: backdropDelays, flash: backdropFlash)
                 if settings.animationsEnabled {
                     if members.contains(where: { state.players[$0].hasInitiative }) { InitiativeTorch().transition(.opacity) }
+                    if members.contains(where: { state.players[$0].enduringStory }) { EnduringStory().transition(.opacity) }
                     PoisonOverlay(poison: poison, progress: poisonProgress).transition(.opacity)
                     if cityBlessingVisible { CityBlessing(exiting: cityBlessingExiting, commanders: members.flatMap { [state.players[$0].commander.name] + (state.players[$0].partner.map { [$0.name] } ?? []) }, threat: threat).transition(.opacity) }
                 }
@@ -368,6 +369,11 @@ struct TeamPanel: View {
                             StepperControl(value: p.experience, color: p.experience > 0 ? Theme.gold : .secondary, glass: glassActive, size: .compact, focus: .memberExperience(idx: m), overlay: $overlay,
                                            onChange: { session.dispatch(.experienceChange(playerIdx: m, delta: $0)) }) { CounterGlyph(kind: .xp, size: sz.label) }
                                 .fixedSize()
+                            StepperControl(value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, glass: glassActive, size: .compact, focus: .memberSpeed(idx: m), overlay: $overlay,
+                                           onChange: { session.dispatch(.speedChange(playerIdx: m, delta: $0)) }) {
+                                CounterGlyph(kind: .speed, size: sz.label, speed: p.speedValue)
+                            }
+                                .fixedSize()
                         }
                         HStack(spacing: 10) {
                             let teammateMonarch = members.contains { $0 != m && state.players[$0].isMonarch }
@@ -378,6 +384,8 @@ struct TeamPanel: View {
                                           rules: ("Initiative", RulesText.initiative), toggle: .toggleInitiative(playerIdx: m)) { InitiativeGlyph().foregroundStyle(p.hasInitiative ? Theme.initiativeBlue : Color.secondary.opacity(0.4)) }
                             abilityToggle(active: p.hasCitysBlessing, redundant: false, color: Theme.cityPurple, size: sz.icon,
                                           rules: ("City's Blessing", RulesText.citysBlessing), toggle: .toggleCitysBlessing(playerIdx: m)) { CityGlyph(active: p.hasCitysBlessing) }
+                            abilityToggle(active: p.enduringStory, redundant: false, color: Theme.storyAmber, size: sz.icon,
+                                          rules: ("Enduring Story", RulesText.enduringStory), toggle: .toggleEnduringStory(playerIdx: m)) { StoryGlyph(active: p.enduringStory) }
                         }
                     }
                 }
@@ -504,6 +512,8 @@ struct TeamPanel: View {
             FocusModal(title: "\(state.headName(m)): Energy", value: state.players[m].energy, color: Theme.energyCyan, onChange: { session.dispatch(.energyChange(playerIdx: m, delta: $0)) }, onClose: close)
         case .memberExperience(let m):
             FocusModal(title: "\(state.headName(m)): Experience", value: state.players[m].experience, color: Theme.gold, onChange: { session.dispatch(.experienceChange(playerIdx: m, delta: $0)) }, onClose: close)
+        case .memberSpeed(let m):
+            FocusModal(title: "\(state.headName(m)): \(state.players[m].speedLabel)", value: state.players[m].speedValue, color: Theme.speedRed, onChange: { session.dispatch(.speedChange(playerIdx: m, delta: $0)) }, onClose: close)
         case .memberTax(let m, let partner):
             let p = state.players[m]
             FocusModal(title: partner ? (p.partner?.name ?? "Partner") : "\(p.playerName): Commander Tax", value: partner ? p.partnerCommanderTax : p.commanderTax, color: .orange,
@@ -514,7 +524,7 @@ struct TeamPanel: View {
             FocusModal(title: "CMD Dmg — \(partner ? (source.partner?.name ?? "") : source.commander.name)", value: partner ? dmg.fromPartner : dmg.fromCommander,
                        color: (partner ? dmg.fromPartner : dmg.fromCommander) >= 21 ? Theme.danger : .primary, disableDec: source.isEliminated,
                        onChange: { session.dispatch(.commanderDamageChange(targetIdx: primary, sourceIdx: src, isPartner: partner, delta: $0)) }, onClose: close)
-        case .energy, .experience, .tax:
+        case .energy, .experience, .speed, .tax:
             EmptyView()
         }
     }

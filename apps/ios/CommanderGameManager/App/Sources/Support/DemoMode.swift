@@ -58,6 +58,11 @@ enum DemoMode {
         out += [e(.toggleInitiative(playerIdx: 2)), e(.toggleCitysBlessing(playerIdx: 2))]
         out += (0..<3).map { _ in e(.experienceChange(playerIdx: 2, delta: 1)) }
         out += (0..<2).map { _ in e(.commanderTaxChange(playerIdx: 3, delta: 1, isPartner: false)) }
+        // `-demoSky day|night`: also speed (one seat at max), an enduring story and the sky.
+        if let i = CommandLine.arguments.firstIndex(of: "-demoSky"), i + 1 < CommandLine.arguments.count {
+            out += [e(.speedChange(playerIdx: 3, delta: 4)), e(.speedChange(playerIdx: 0, delta: 2)), e(.toggleEnduringStory(playerIdx: 3)),
+                    e(.setDayNight(DayNight(rawValue: CommandLine.arguments[i + 1])))]
+        }
         return out
     }
     static var wantsTwoHeadedGiant: Bool {

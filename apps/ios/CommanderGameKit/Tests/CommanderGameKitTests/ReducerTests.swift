@@ -35,6 +35,49 @@ final class ReducerTests: XCTestCase {
         XCTAssertEqual(GameReducer.applyEvent(state, event), state)
     }
 
+    private func event(_ kind: LiveGameEvent.Kind) -> LiveGameEvent { LiveGameEvent(seat: "host", ts: 1, kind: kind) }
+
+    func testSpeedRunsFromNoneToMaxAndNoFurther() {
+        var state = four()
+        XCTAssertNil(state.players[1].speed)
+        state = GameReducer.applyEvent(state, event(.speedChange(playerIdx: 1, delta: 1)))
+        XCTAssertEqual(state.players[1].speed, 1)
+        XCTAssertFalse(state.players[1].hasMaxSpeed)
+        state = GameReducer.applyEvent(state, event(.speedChange(playerIdx: 1, delta: 5)))
+        XCTAssertEqual(state.players[1].speed, 4)
+        XCTAssertTrue(state.players[1].hasMaxSpeed)
+        state = GameReducer.applyEvent(state, event(.speedChange(playerIdx: 1, delta: -9)))
+        XCTAssertNil(state.players[1].speed)
+        XCTAssertNil(state.players[0].speed)
+    }
+
+    func testEnduringStoryIsPerPlayerAndDayNightIsTheGames() {
+        var state = four()
+        state = GameReducer.applyEvent(state, event(.toggleEnduringStory(playerIdx: 0)))
+        state = GameReducer.applyEvent(state, event(.toggleEnduringStory(playerIdx: 2)))
+        XCTAssertEqual(state.players.map(\.enduringStory), [true, false, true, false])
+        XCTAssertNil(state.dayNight)
+        let night = GameReducer.applyEvent(state, event(.setDayNight(.night)))
+        XCTAssertEqual(night.dayNight, .night)
+        XCTAssertEqual(GameLog.diff(state, night).map(\.type), ["day_night"])
+        XCTAssertNil(GameReducer.applyEvent(night, event(.setDayNight(nil))).dayNight)
+    }
+
+    func testNewStatusesSurviveCodingAndOldStatesStillDecode() throws {
+        var state = GameReducer.applyEvent(four(), event(.speedChange(playerIdx: 3, delta: 2)))
+        state = GameReducer.applyEvent(state, event(.setDayNight(.day)))
+        let data = try JSONEncoder().encode(state)
+        XCTAssertEqual(try JSONDecoder().decode(GameState.self, from: data), state)
+        // A state saved before these fields existed has none of their keys.
+        let old = try JSONEncoder().encode(four())
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("speed"))
+        XCTAssertEqual(try JSONDecoder().decode(GameState.self, from: old), four())
+        for kind in [LiveGameEvent.Kind.speedChange(playerIdx: 3, delta: 1), .toggleEnduringStory(playerIdx: 1), .setDayNight(.night), .setDayNight(nil)] {
+            let coded = try JSONDecoder().decode(LiveGameEvent.self, from: JSONEncoder().encode(event(kind)))
+            XCTAssertEqual(coded.kind, kind)
+        }
+    }
+
     func testEmptyDamageMapHasZeroRowsForEveryOtherSeat() {
         let map = CommanderDamageMap.empty(seatCount: 3)
         XCTAssertEqual(map.rows.count, 3)

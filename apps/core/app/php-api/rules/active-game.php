@@ -94,6 +94,8 @@ foreach ($players as $idx => $p) {
         'isMonarch'     => !empty($p['isMonarch']),
         'hasInitiative' => !empty($p['hasInitiative']),
         'hasCitysBlessing' => !empty($p['hasCitysBlessing']),
+        'speed'         => $p['speed'] ?? 0,
+        'hasEnduringStory' => !empty($p['hasEnduringStory']),
     ];
 
     if (!empty($p['teamNumber'])) {
