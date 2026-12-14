@@ -509,24 +509,39 @@ export function GameBoard({
 
   const getRotation = (position: PlayerState['position']) => {
     switch (position) {
-      case 'bottom': return 'rotate(0deg)';
-      case 'top': return 'rotate(180deg)';
+      case 'bottom': case 'bottom2': return 'rotate(0deg)';
+      case 'top': case 'top2': return 'rotate(180deg)';
       case 'left': return 'rotate(90deg)';
       case 'right': return 'rotate(-90deg)';
     }
   };
 
+  const playerCount = players.length;
+  // Five and six players seat two on a long edge, so the middle of the board
+  // becomes two columns. Clockwise order runs right-to-left along the bottom
+  // edge and left-to-right along the top, which fixes each half: 'bottom' and
+  // 'top2' take the right half, 'bottom2' and 'top' the left. An edge with one
+  // seat spans both halves. Up to four players keeps the single middle column.
+  const splitEdges = state.gameType !== '2hg' && playerCount >= 5;
+  const hasSeat = (position: PlayerState['position']) => players.some((p) => p.position === position);
+  const isNarrowSeat = (position: PlayerState['position']) =>
+    splitEdges &&
+    (((position === 'top' || position === 'top2') && hasSeat('top') && hasSeat('top2')) ||
+      ((position === 'bottom' || position === 'bottom2') && hasSeat('bottom') && hasSeat('bottom2')));
+  const middleColumns = splitEdges ? '2 / 4' : 2;
+  const sideEndColumn = splitEdges ? 4 : 3;
   // Grid placement: col/row (1-indexed)
   const getGridPlacement = (position: PlayerState['position']) => {
     switch (position) {
-      case 'top':    return { gridColumn: 2, gridRow: 1 };
-      case 'bottom': return { gridColumn: 2, gridRow: 3 };
-      case 'left':   return { gridColumn: 1, gridRow: '1 / 4' }; // full height
-      case 'right':  return { gridColumn: 3, gridRow: '1 / 4' }; // full height
+      case 'top':     return { gridColumn: splitEdges && hasSeat('top2') ? 2 : middleColumns, gridRow: 1 };
+      case 'top2':    return { gridColumn: 3, gridRow: 1 };
+      case 'bottom':  return { gridColumn: splitEdges && hasSeat('bottom2') ? 3 : middleColumns, gridRow: 3 };
+      case 'bottom2': return { gridColumn: 2, gridRow: 3 };
+      case 'left':    return { gridColumn: 1, gridRow: '1 / 4' }; // full height
+      case 'right':   return { gridColumn: sideEndColumn, gridRow: '1 / 4' }; // full height
     }
   };
 
-  const playerCount = players.length;
   // 2HG takes its turn as a team, so both teammates highlight together; standard
   // play highlights the single active seat.
   const activeTeamNumber = state.gameType === '2hg' ? players[currentPlayerIdx]?.teamNumber ?? null : null;
@@ -569,7 +584,9 @@ export function GameBoard({
   const is2hg = state.gameType === '2hg';
   const gridTemplateColumns = is2hg
     ? '1fr minmax(300px, 520px) 1fr'
-    : `${leftColumnWidth} 1fr ${rightColumnWidth}`;
+    : splitEdges
+      ? `${leftColumnWidth} 1fr 1fr ${rightColumnWidth}`
+      : `${leftColumnWidth} 1fr ${rightColumnWidth}`;
 
   // Whole-board-on-one-phone: the 2HG board is a shared-table layout (top team
   // flipped 180deg) sized to fill the viewport with two 1fr rows. On a phone
@@ -710,7 +727,7 @@ export function GameBoard({
 
         <Box
           sx={{
-            gridColumn: 2,
+            gridColumn: middleColumns,
             gridRow: 2,
             display: 'flex',
             flexDirection: 'column',
@@ -943,6 +960,7 @@ export function GameBoard({
                 onPassTurn={firstPlayerSet ? handleNextTurn : undefined}
                 isBeingViewed={viewingPlayerIdx === idx}
                 soundEnabled={soundEnabled}
+                narrow={isNarrowSeat(player.position)}
                 {...(lifeKillPrompt?.targetIdx === idx && {
                   lifeKillOpponents: getActiveOpponents(players, idx),
                   onLifeKillSelect: (sourceIdx) => {
@@ -987,7 +1005,7 @@ export function GameBoard({
         );
       })}
 
-<Box sx={{ gridColumn: 2, gridRow: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+<Box sx={{ gridColumn: middleColumns, gridRow: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <CenterZone
           turnNumber={turnNumber}
           currentPlayerIdx={currentPlayerIdx}

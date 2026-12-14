@@ -39,7 +39,7 @@ struct SeatPickerSheet: View {
                 Section {
                     PlayerChips(players: players, selection: $playerId, seated: taken.subtracting([seat.playerId]))
                 } header: {
-                    Text("\(seat.position.rawValue.capitalized) seat")
+                    Text("\(seat.position.label) seat")
                 }
                 Section {
                     TextField("Search decks", text: $deckSearch)

@@ -24,7 +24,9 @@ interface SeatingCardProps {
 
 export function SeatingCard({ player, onOpenSeatPicker }: SeatingCardProps) {
   const isFilled = !!(player.playerId && player.deckId && player.commander?.name);
-  const positionLabel = player.position.charAt(0).toUpperCase() + player.position.slice(1);
+  // 'bottom2' / 'top2' are the second seats on a long edge: show them as "Bottom 2" / "Top 2".
+  const positionName = player.position.replace(/(\d)$/, ' $1');
+  const positionLabel = positionName.charAt(0).toUpperCase() + positionName.slice(1);
   const teamLabel = player.teamNumber != null ? `Team ${player.teamNumber}` : null;
 
   return (

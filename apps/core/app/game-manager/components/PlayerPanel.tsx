@@ -92,6 +92,8 @@ interface PlayerPanelProps {
   bgRevealFlash?: boolean;
   remoteConnected?: boolean;
   soundEnabled?: boolean;
+  /** Seat shares a long edge with another (five and six players): about half the usual width. */
+  narrow?: boolean;
   onSwitchToPlayer?: (targetIdx: number) => void;
   isBeingViewed?: boolean;
   viewerPlayerNames?: string[];
@@ -142,6 +144,7 @@ export function PlayerPanel({
   bgRevealFlash,
   remoteConnected = false,
   soundEnabled = true,
+  narrow = false,
   onSwitchToPlayer,
   isBeingViewed = false,
   viewerPlayerNames = [],
@@ -344,9 +347,9 @@ export function PlayerPanel({
   }), [remoteMode]);
 
   const position = useMemo<PlayerCardProps['position']>(() => {
-    const POSITION_ROTATION = { top: '180deg', left: '90deg', right: '270deg', bottom: '0deg' } as const;
-    const POSITION_HEADER_PLACEMENT = { top: 'top', left: 'left', right: 'left', bottom: 'bottom' } as const;
-    const POSITION_SNAPSHOT_PLACEMENT = { bottom: 'top', top: 'bottom', left: 'right', right: 'left' } as const;
+    const POSITION_ROTATION = { top: '180deg', top2: '180deg', left: '90deg', right: '270deg', bottom: '0deg', bottom2: '0deg' } as const;
+    const POSITION_HEADER_PLACEMENT = { top: 'top', top2: 'top', left: 'left', right: 'left', bottom: 'bottom', bottom2: 'bottom' } as const;
+    const POSITION_SNAPSHOT_PLACEMENT = { bottom: 'top', bottom2: 'top', top: 'bottom', top2: 'bottom', left: 'right', right: 'left' } as const;
     const ttRotate = POSITION_ROTATION[player.position];
     return {
       ttRotate,
@@ -401,6 +404,7 @@ export function PlayerPanel({
       seatCode={seatCode}
       remoteConnected={remoteConnected}
       soundEnabled={soundEnabled}
+      narrow={narrow}
       highlightMode={highlightMode}
       isHighlighted={isHighlighted}
       isCurrentPlayer={isCurrentPlayer}

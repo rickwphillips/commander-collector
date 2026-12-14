@@ -88,7 +88,7 @@ struct HomeView: View {
                         if customLife.isEmpty { startingLife = mode != .standard ? 30 : playerCount == 2 ? 30 : 40 }
                     }
                     Picker("Players", selection: $playerCount) {
-                        ForEach(2...4, id: \.self) { Text("\($0)").tag($0) }
+                        ForEach(2...6, id: \.self) { Text("\($0)").tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .disabled(mode != .standard)

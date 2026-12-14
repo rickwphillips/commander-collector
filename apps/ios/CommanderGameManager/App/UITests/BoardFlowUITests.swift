@@ -111,10 +111,10 @@ final class BoardFlowUITests: XCTestCase {
 
         // Random fill seated every demo player; the game waits for a first player.
         waitFor("seatingHint")
-        XCTAssertTrue(text(containing: "Rick").waitForExistence(timeout: 10))
-        XCTAssertTrue(text(containing: "Sam").exists)
-        XCTAssertTrue(text(containing: "Amy").exists)
-        XCTAssertTrue(text(containing: "Jo").exists)
+        // Four of the six demo players are drawn at random.
+        XCTAssertTrue(el("seat-bottom").waitForExistence(timeout: 10))
+        let demoPlayers = ["Rick", "Sam", "Amy", "Jo", "Lee", "Kit"]
+        XCTAssertEqual(demoPlayers.filter { text(containing: $0).waitForExistence(timeout: 2) }.count, 4)
 
         // The seat picker opens inside the seat card, not as a sheet: the card
         // for the top seat is rotated, so the picker's Cancel sits where the
@@ -356,6 +356,25 @@ final class BoardFlowUITests: XCTestCase {
     }
 
     // MARK: Two-Headed Giant
+
+    /// Six seats: every seat is on the table with both drawers closed, a rail
+    /// tap opens commander damage against all five opponents, and the turn
+    /// goes round all six before the turn number moves on.
+    func testSixPlayerBoard() {
+        launch(["-demoBoard", "-demoPlayers", "6"])
+        waitFor("nextTurn")
+        for i in 0..<6 { XCTAssertTrue(el("s\(i)-life").waitForExistence(timeout: 10), "seat \(i) is missing") }
+        if !phone {
+            // Closed drawers show no rows until a rail is tapped.
+            XCTAssertFalse(el("s0-cmd-1-value").exists)
+            XCTAssertFalse(el("s0-poison-value").exists)
+            el("s0-cmd-rail").tap()
+            for source in 1..<6 { XCTAssertTrue(el("s0-cmd-\(source)-value").waitForExistence(timeout: 3), "no row for opponent \(source)") }
+        }
+        // The demo board has already passed once, so five more passes finish the round.
+        for _ in 0..<5 { el("nextTurn").tap() }
+        XCTAssertTrue(text(containing: "Turn 2").waitForExistence(timeout: 5))
+    }
 
     func testTwoHeadedGiantBoard() {
         launch(["-demo2hg"])

@@ -477,6 +477,45 @@ describe('cross-cause elimination undo', () => {
 // ─── applyPassTurn ────────────────────────────────────────────────────────────
 
 describe('applyPassTurn', () => {
+  it('goes round six seats clockwise and counts the round once', () => {
+    const seats = ['bottom', 'bottom2', 'left', 'top', 'top2', 'right'] as const;
+    let state = makeState({
+      players: seats.map((position) => makePlayer({ position, playerName: position, playerId: `p-${position}` })),
+      currentPlayerIdx: 0,
+      firstPlayerIdx: 0,
+    });
+    const order: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      order.push(state.players[state.currentPlayerIdx].position);
+      expect(state.turnNumber).toBe(1);
+      state = applyPassTurn(state);
+    }
+    expect(order).toEqual([...seats]);
+    expect(state.currentPlayerIdx).toBe(0);
+    expect(state.turnNumber).toBe(2);
+    // Stepping back undoes the round.
+    state = applyPrevTurn(state);
+    expect(state.players[state.currentPlayerIdx].position).toBe('right');
+    expect(state.turnNumber).toBe(1);
+  });
+
+  it('skips the empty and eliminated seats at five players', () => {
+    const seats = ['bottom', 'left', 'top', 'top2', 'right'] as const;
+    let state = makeState({
+      players: seats.map((position, i) => makePlayer({ position, playerName: position, playerId: `p-${position}`, isEliminated: i === 1 })),
+      currentPlayerIdx: 0,
+      firstPlayerIdx: 0,
+    });
+    const order: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      order.push(state.players[state.currentPlayerIdx].position);
+      state = applyPassTurn(state);
+    }
+    expect(order).toEqual(['bottom', 'top', 'top2', 'right']);
+    expect(state.players[state.currentPlayerIdx].position).toBe('bottom');
+    expect(state.turnNumber).toBe(2);
+  });
+
   it('advances to the next player clockwise', () => {
     // bottom(0) → left(1) → top(2) → right(3) → bottom(0)
     const state = makeState({ currentPlayerIdx: 0, firstPlayerIdx: 0 });

@@ -9,6 +9,9 @@ public enum GameSetup {
         switch count {
         case 2: return [.bottom, .top]
         case 3: return [.bottom, .left, .top]
+        // Five and six seat two players on a long edge.
+        case 5: return [.bottom, .left, .top, .top2, .right]
+        case 6: return [.bottom, .bottom2, .left, .top, .top2, .right]
         default: return [.bottom, .left, .top, .right]
         }
     }
@@ -17,8 +20,9 @@ public enum GameSetup {
     /// Team 1 = bottom + left, Team 2 = top + right.
     public static func team(for position: SeatPosition) -> Int {
         switch position {
-        case .bottom, .left: 1
-        case .top, .right: 2
+        // 2HG never seats bottom2 / top2 (it is always the first four).
+        case .bottom, .left, .bottom2: 1
+        case .top, .right, .top2: 2
         }
     }
 

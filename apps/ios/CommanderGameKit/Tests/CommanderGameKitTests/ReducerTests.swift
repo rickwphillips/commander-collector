@@ -13,6 +13,57 @@ final class ReducerTests: XCTestCase {
         ], firstPlayerIdx: 0)
     }
 
+    /// A table of `count` seats from the setup code, first player in seat 0.
+    private func table(_ count: Int) -> GameState {
+        var s = GameSetup.seatingState(playerCount: count, startingLife: 40, turnTimerSeconds: 0, gameType: .standard)
+        s.firstPlayerIdx = 0
+        s.currentPlayerIdx = 0
+        return s
+    }
+
+    func testSixSeatsTakeTurnsClockwiseAndCountRounds() {
+        var s = table(6)
+        XCTAssertEqual(s.players.map(\.position), [.bottom, .bottom2, .left, .top, .top2, .right])
+        var order: [SeatPosition] = []
+        for _ in 0..<6 {
+            order.append(s.players[s.currentPlayerIdx].position)
+            XCTAssertEqual(s.turnNumber, 1)
+            s = GameReducer.applyPassTurn(s, now: 1)
+        }
+        XCTAssertEqual(order, [.bottom, .bottom2, .left, .top, .top2, .right])
+        XCTAssertEqual(s.currentPlayerIdx, 0)
+        XCTAssertEqual(s.turnNumber, 2)
+        // And back again: stepping back undoes the round.
+        s = GameReducer.applyPrevTurn(s, now: 1)
+        XCTAssertEqual(s.players[s.currentPlayerIdx].position, .right)
+        XCTAssertEqual(s.turnNumber, 1)
+    }
+
+    func testFiveSeatsSkipTheEmptySeatAndTheEliminated() {
+        var s = table(5)
+        XCTAssertEqual(s.players.map(\.position), [.bottom, .left, .top, .top2, .right])
+        s.players[1].isEliminated = true
+        var order: [SeatPosition] = []
+        for _ in 0..<4 {
+            order.append(s.players[s.currentPlayerIdx].position)
+            s = GameReducer.applyPassTurn(s, now: 1)
+        }
+        XCTAssertEqual(order, [.bottom, .top, .top2, .right])
+        XCTAssertEqual(s.players[s.currentPlayerIdx].position, .bottom)
+        XCTAssertEqual(s.turnNumber, 2)
+    }
+
+    func testFourSeatsKeepTheirOrderInTheLargerRing() {
+        var s = four()
+        var order: [SeatPosition] = []
+        for _ in 0..<4 {
+            order.append(s.players[s.currentPlayerIdx].position)
+            s = GameReducer.applyPassTurn(s, now: 1)
+        }
+        XCTAssertEqual(order, [.bottom, .left, .top, .right])
+        XCTAssertEqual(s.turnNumber, 2)
+    }
+
     func testPassTurnStampsTheClock() {
         let next = GameReducer.applyPassTurn(four(), now: 1_700_000_000_000)
         XCTAssertEqual(next.turnStartTime, 1_700_000_000_000)

@@ -15,14 +15,24 @@ struct SeatPanel: View {
     let backdropDelay: Double?
     let backdropFlash: Bool
     let turnIndicatorOn: Bool
+    /// The seat shares a long edge at five or six players: about half the
+    /// usual width.
+    var narrow = false
+    /// Five and six players: both drawers start closed on every seat, leaving
+    /// the life total; a rail tap opens one.
+    var drawersStartClosed = false
     @Environment(GameSettingsStore.self) private var settings
     @Environment(\.colorScheme) private var scheme
     @Environment(\.compactTable) private var compact
     private var motion: Bool { settings.animationsEnabled }
 
     @State private var overlay: SeatOverlay?
-    @State private var cmdDmgOpen = true
-    @State private var countersOpen = true
+    /// The player's own choice for the Commander Damage drawer, once they tap its rail.
+    @State private var cmdDmgChoice: Bool?
+    private var cmdDmgOpen: Bool { cmdDmgChoice ?? !drawersStartClosed }
+    /// The player's own choice for the Counters drawer, once they tap its rail.
+    @State private var countersChoice: Bool?
+    private var countersOpen: Bool { countersChoice ?? !drawersStartClosed }
     @State private var damageFlash = 0
     @State private var flashTrigger = 0
     @State private var cityBlessingVisible = false
@@ -263,12 +273,12 @@ struct SeatPanel: View {
             // offset is resampled and everything in it goes soft.
             let share = ((geo.size.width - CGFloat(2 - open) * rail) / CGFloat(open + 1)).rounded(.down)
             HStack(spacing: 0) {
-                CommanderDamageColumn(session: session, targetIdx: idx, open: drawerBinding(.commanderDamage, inPlace: $cmdDmgOpen), overlay: $overlay, glass: glassActive, threat: threat, sizes: sz)
+                CommanderDamageColumn(session: session, targetIdx: idx, open: drawerBinding(.commanderDamage, inPlace: Binding(get: { self.cmdDmgOpen }, set: { cmdDmgChoice = $0; SoundService.shared.playDrawerSlide(opening: $0) })), overlay: $overlay, glass: glassActive, threat: threat, sizes: sz)
                     .frame(width: cmdDmgOpen ? share : rail).clipped()
                 Divider()
                 lifeColumn(sz, width: open == 2 ? share : geo.size.width - CGFloat(2 - open) * rail - CGFloat(open) * share)
                 Divider()
-                CountersColumn(session: session, idx: idx, open: drawerBinding(.counters, inPlace: $countersOpen), overlay: $overlay, glass: glassActive, poisonLethal: poisonLethal, sizes: sz)
+                CountersColumn(session: session, idx: idx, open: drawerBinding(.counters, inPlace: Binding(get: { self.countersOpen }, set: { countersChoice = $0; SoundService.shared.playDrawerSlide(opening: $0) })), overlay: $overlay, glass: glassActive, poisonLethal: poisonLethal, sizes: sz)
                     .frame(width: countersOpen ? share : rail).clipped()
             }
             .animation(.easeInOut(duration: 0.2), value: cmdDmgOpen)
@@ -293,7 +303,8 @@ struct SeatPanel: View {
     }
 
     private func lifeColumn(_ sz: Sizes, width: CGFloat) -> some View {
-        let closed = (cmdDmgOpen ? 0 : 1) + (countersOpen ? 0 : 1)
+        // A narrow seat has about one drawer's worth less room: one step down.
+        let closed = max(0, (cmdDmgOpen ? 0 : 1) + (countersOpen ? 0 : 1) - (narrow && !compact ? 1 : 0))
         let grown = closed == 0 ? sz.life : closed == 1 ? sz.life * 1.5 : sz.life * 2
         let buttonW: CGFloat = compact ? 44 : 60
         // A phone seat is short, and with a drawer open its life row is narrow:

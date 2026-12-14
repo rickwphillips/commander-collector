@@ -108,7 +108,7 @@ switch ($method) {
             sendError('seats array is required');
         }
 
-        $validPositions = ['bottom', 'top', 'left', 'right'];
+        $validPositions = ['bottom', 'top', 'left', 'right', 'bottom2', 'top2'];
         foreach ($data['seats'] as $seat) {
             if (!in_array($seat, $validPositions, true)) {
                 sendError("Invalid seat: $seat");

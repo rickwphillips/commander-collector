@@ -459,7 +459,7 @@ export interface LiveGameEvent {
 }
 
 export interface LiveGameSeatResponse {
-  seat: string;                  // 'bottom' | 'top' | 'left' | 'right'
+  seat: string;                  // 'bottom' | 'top' | 'left' | 'right' | 'bottom2' | 'top2'
   state: GameManagerState;
   remote_events: LiveGameEvent[]; // pending events for the host to apply
   updated_at: string;
@@ -482,7 +482,7 @@ export interface PlayerSetup {
 }
 
 export interface PlayerState extends PlayerSetup {
-  position: 'bottom' | 'top' | 'left' | 'right';
+  position: 'bottom' | 'top' | 'left' | 'right' | 'bottom2' | 'top2';
   life: number;
   poison: number;
   commanderTax: number;

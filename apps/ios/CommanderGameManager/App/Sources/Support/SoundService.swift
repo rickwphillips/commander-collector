@@ -111,6 +111,34 @@ final class SoundService {
 
     private struct Grain { let at: Double; let hz: Double; let length: Double; let gain: Double }
 
+    /// A seat drawer sliding: a short, quiet brush of band-passed noise that
+    /// rises in pitch as the drawer opens and falls as it closes.
+    func playDrawerSlide(opening: Bool) {
+        guard enabled else { return }
+        let sampleRate = 44_100.0
+        let duration = 0.16
+        let frames = Int(sampleRate * duration)
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { return }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        let d = buffer.floatChannelData![0]
+        var lp: Float = 0, lp2: Float = 0
+        for i in 0..<frames {
+            let u = Double(i) / Double(frames)
+            // Centre frequency glides 700 ↔ 2400 Hz across the slide.
+            let cutoff = Float(700 * pow(2400.0 / 700, opening ? u : 1 - u))
+            let a1 = min(1, cutoff * 1.5 / Float(sampleRate) * 2 * .pi)
+            let a2 = min(1, cutoff * 0.6 / Float(sampleRate) * 2 * .pi)
+            let noise = Float.random(in: -1...1)
+            lp += a1 * (noise - lp)
+            lp2 += a2 * (noise - lp2)
+            // Quick swell, soft tail: no click at either end.
+            let env = sin(u * .pi) * (1 - u * 0.4)
+            d[i] = (lp - lp2) * Float(env) * 0.16
+        }
+        playBuffer(buffer, format: format)
+    }
+
     // MARK: Speed
 
     /// An engine rev as a player's speed goes up: higher and longer at each
@@ -197,6 +225,127 @@ final class SoundService {
         p.volume = volume
         p.play()
         loops[name] = p
+    }
+
+    // MARK: Day and night ambience
+
+    private static let ambienceVolume: Float = 0.35
+    private static let ambienceFade = 1.5
+    private var ambience: String?
+
+    /// The table's background while it is day (birdsong) or night (crickets);
+    /// nil for neither. One fades out as the other fades in. Both clips are
+    /// CC0 from OpenGameArt: `night_crickets` is "Crickets Ambient Noise -
+    /// loopable" (opengameart.org/content/crickets-ambient-noise-loopable) and
+    /// `day_birds` is "Ambient Bird Sounds"
+    /// (opengameart.org/content/ambient-bird-sounds), converted to mp3.
+    func setAmbience(_ name: String?) {
+        let name = enabled ? name : nil
+        guard name != ambience else { return }
+        if let old = ambience, let p = loops[old] {
+            loops[old] = nil
+            p.setVolume(0, fadeDuration: Self.ambienceFade)
+            Task { try? await Task.sleep(for: .seconds(Self.ambienceFade)); p.stop() }
+        }
+        dayTask?.cancel(); dayTask = nil
+        nightTask?.cancel(); nightTask = nil
+        ["night_owl", "night_werewolf"].forEach { players[$0]?.setVolume(0, fadeDuration: Self.ambienceFade) }
+        ambience = name
+        guard let name else { return }
+        if name == Self.dayAmbience { startDay(); return }
+        startLoop(name, volume: 0)
+        loops[name]?.setVolume(Self.ambienceVolume, fadeDuration: Self.ambienceFade)
+        startNightCalls()
+    }
+
+    private var nightTask: Task<Void, Never>?
+
+    /// Over the crickets: an owl hoots now and then and, more rarely, a
+    /// werewolf howls far off. `night_owl` is "Barred Owl, Yellowstone
+    /// National Park" and `night_werewolf` is cut from the Yellowstone sound
+    /// library's wolves recording of December 25, 2013, pitched down and
+    /// echoed; both are National Park Service recordings in the public domain.
+    private func startNightCalls() {
+        nightTask = Task { @MainActor in
+            var untilHowl = Double.random(in: 30...75)
+            while !Task.isCancelled {
+                let wait = Double.random(in: 25...60)
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { break }
+                untilHowl -= wait
+                if untilHowl <= 0 {
+                    play("night_werewolf", volume: 0.3)
+                    untilHowl = Double.random(in: 120...240)
+                    // Let the howl ring out before anything else calls.
+                    try? await Task.sleep(for: .seconds(14))
+                } else {
+                    play("night_owl", volume: 0.3)
+                }
+            }
+        }
+    }
+
+    static let dayAmbience = "day_birds"
+    private var dayTask: Task<Void, Never>?
+
+    /// Day is mostly quiet: a short burst of birdsong every so often (a
+    /// random stretch of the clip, faded in and out) and, more rarely, a gust
+    /// of wind.
+    private func startDay() {
+        guard let url = Bundle.main.url(forResource: Self.dayAmbience, withExtension: "mp3"),
+              let birds = try? AVAudioPlayer(contentsOf: url) else { return }
+        loops[Self.dayAmbience] = birds
+        dayTask = Task { @MainActor in
+            var untilWind = Double.random(in: 8...20)
+            while !Task.isCancelled {
+                let wait = Double.random(in: 6...16)
+                try? await Task.sleep(for: .seconds(wait))
+                if Task.isCancelled { break }
+                untilWind -= wait
+                if untilWind <= 0 {
+                    playWindGust()
+                    untilWind = Double.random(in: 25...55)
+                    continue
+                }
+                let length = Double.random(in: 1.2...2.8)
+                birds.currentTime = Double.random(in: 0...max(0, birds.duration - length - 1))
+                birds.volume = 0
+                birds.play()
+                birds.setVolume(Self.ambienceVolume, fadeDuration: 0.4)
+                try? await Task.sleep(for: .seconds(length))
+                birds.setVolume(0, fadeDuration: 0.7)
+                try? await Task.sleep(for: .seconds(0.7))
+                birds.pause()
+            }
+            birds.stop()
+        }
+    }
+
+    /// A gust of wind: low-passed noise that swells and dies over a few
+    /// seconds, its tone wandering a little so it does not sound like a tap.
+    private func playWindGust() {
+        guard enabled else { return }
+        let sampleRate = 44_100.0
+        let duration = Double.random(in: 3.5...6)
+        let frames = Int(sampleRate * duration)
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { return }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        let d = buffer.floatChannelData![0]
+        var lp: Float = 0, lp2: Float = 0
+        let wobble = Double.random(in: 0.25...0.6), phase = Double.random(in: 0...(2 * .pi))
+        for i in 0..<frames {
+            let u = Double(i) / Double(frames)
+            let t = Double(i) / sampleRate
+            let cutoff = Float(420 + 260 * sin(t * wobble * 2 * .pi + phase) + 300 * sin(u * .pi))
+            let a = min(1, cutoff / Float(sampleRate) * 2 * .pi)
+            let noise = Float.random(in: -1...1)
+            lp += a * (noise - lp)
+            lp2 += a * (lp - lp2)
+            let env = pow(sin(u * .pi), 1.5)
+            d[i] = lp2 * Float(env) * 0.9
+        }
+        playBuffer(buffer, format: format, reverb: 0.4)
     }
 
     private func stopLoop(_ name: String) {
@@ -349,6 +498,9 @@ final class SoundService {
     func stopAll() {
         players.values.forEach { $0.stop() }
         loops.keys.forEach(stopLoop)
+        ambience = nil
+        dayTask?.cancel(); dayTask = nil
+        nightTask?.cancel(); nightTask = nil
         stopDrone()
         fireworkTask?.cancel(); fireworkTask = nil
         stabTask?.cancel(); stabTask = nil

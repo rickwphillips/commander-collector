@@ -18,6 +18,9 @@ const POSITIONS_BY_COUNT: Record<number, Array<PlayerState['position']>> = {
   2: ['bottom', 'top'],
   3: ['bottom', 'left', 'top'],
   4: ['bottom', 'left', 'top', 'right'],
+  // Five and six seat two players on a long edge ('top2' / 'bottom2').
+  5: ['bottom', 'left', 'top', 'top2', 'right'],
+  6: ['bottom', 'bottom2', 'left', 'top', 'top2', 'right'],
 };
 
 // 2HG pairs the four seats into two teams of two. The pairing follows the
@@ -28,6 +31,9 @@ const TEAM_BY_POSITION: Record<PlayerState['position'], number> = {
   left: 1,
   top: 2,
   right: 2,
+  // 2HG never seats these (it is always the four seats above).
+  bottom2: 1,
+  top2: 2,
 };
 const DEFAULT_STATE: GameManagerState = {
   players: [],

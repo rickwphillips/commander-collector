@@ -137,24 +137,31 @@ struct TableView: View {
                 } else {
                 HStack(spacing: gap) {
                     if let i = idx(.left) {
-                        panel(i, elapsed: elapsed)
+                        panel(i, elapsed: elapsed, drawersClosed: count >= 5)
                             .frame(width: h, height: leftW)
                             .rotationEffect(.degrees(90))
                             .frame(width: leftW, height: h)
                     }
+                    // Five and six players put a second seat on a long edge.
+                    // Clockwise runs left to right along the top edge and right
+                    // to left along the bottom, which fixes each seat's half.
                     VStack(spacing: gap) {
-                        if let i = idx(.top) {
-                            panel(i, elapsed: elapsed).rotationEffect(.degrees(180))
+                        HStack(spacing: gap) {
+                            let shared = idx(.top2) != nil
+                            if let i = idx(.top) { pairedPanel(i, elapsed: elapsed, narrow: shared).rotationEffect(.degrees(180)) }
+                            if let i = idx(.top2) { pairedPanel(i, elapsed: elapsed, narrow: true).rotationEffect(.degrees(180)) }
                         }
                         CenterZoneView(session: session, showLog: $showLog, elapsedSeconds: elapsed, onRestart: onRestart, onBack: onBack)
                             .frame(height: centerH)
-                        if let i = idx(.bottom) {
-                            panel(i, elapsed: elapsed)
+                        HStack(spacing: gap) {
+                            let shared = idx(.bottom2) != nil
+                            if let i = idx(.bottom2) { pairedPanel(i, elapsed: elapsed, narrow: true) }
+                            if let i = idx(.bottom) { pairedPanel(i, elapsed: elapsed, narrow: shared) }
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if let i = idx(.right) {
-                        panel(i, elapsed: elapsed)
+                        panel(i, elapsed: elapsed, drawersClosed: count >= 5)
                             .frame(width: h, height: rightW)
                             .rotationEffect(.degrees(-90))
                             .frame(width: rightW, height: h)
@@ -204,6 +211,8 @@ struct TableView: View {
             SoundService.shared.setPoisonLevel(session.isPlaying && settings.animationsEnabled ? poison : 0)
         }
         .onChange(of: settings.soundEnabled) { _, _ in applyEffectSounds() }
+        .onChange(of: session.state.dayNight, initial: true) { _, _ in applyAmbience() }
+        .onChange(of: session.isPlaying) { _, _ in applyAmbience() }
         // The effect sounds belong to the effects: Motion off silences them
         // with the visuals, Motion on brings them back.
         .onChange(of: settings.animationsEnabled) { _, _ in applyEffectSounds() }
@@ -239,6 +248,14 @@ struct TableView: View {
         let on = settings.soundEnabled && settings.animationsEnabled && session.isPlaying
         SoundService.shared.setPoisonLevel(on ? session.highestLivingPoison : 0)
         SoundService.shared.setCitysBlessingActive(on && session.state.players.contains { $0.hasCitysBlessing })
+        applyAmbience()
+    }
+
+    /// Crickets at night, birdsong by day: background sound, so it follows the
+    /// Sound setting alone and plays with Motion off.
+    private func applyAmbience() {
+        let phase = settings.soundEnabled && session.isPlaying ? session.state.dayNight : nil
+        SoundService.shared.setAmbience(phase.map { $0 == .night ? "night_crickets" : SoundService.dayAmbience })
     }
 
     /// Seat reveal delay: nil until a first player exists; 0 for every seat on
@@ -282,17 +299,17 @@ struct TableView: View {
     }
 
     /// A seat sharing a long edge with another: each takes half of it.
-    private func pairedPanel(_ i: Int, elapsed: Int) -> some View {
-        panel(i, elapsed: elapsed).frame(maxWidth: .infinity, maxHeight: .infinity)
+    private func pairedPanel(_ i: Int, elapsed: Int, narrow: Bool = false) -> some View {
+        panel(i, elapsed: elapsed, narrow: narrow, drawersClosed: session.state.players.count >= 5).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
-    private func panel(_ i: Int, elapsed: Int) -> some View {
+    private func panel(_ i: Int, elapsed: Int, narrow: Bool = false, drawersClosed: Bool = false) -> some View {
         if session.isSeating {
             seatingCard(i)
         } else {
             SeatPanel(session: session, idx: i, elapsedSeconds: elapsed, backdropDelay: backdropDelay(i),
-                      backdropFlash: session.firstPlayerChosenThisSession, turnIndicatorOn: turnIndicatorOn)
+                      backdropFlash: session.firstPlayerChosenThisSession, turnIndicatorOn: turnIndicatorOn, narrow: narrow, drawersStartClosed: drawersClosed)
         }
     }
 }
@@ -352,7 +369,7 @@ struct SeatingPanel: View {
         Button(action: onTap) {
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 4) {
-                    Text(player.position.rawValue.uppercased()).font(.system(size: 12, weight: .bold)).kerning(1).foregroundStyle(.secondary)
+                    Text(player.position.label.uppercased()).font(.system(size: 12, weight: .bold)).kerning(1).foregroundStyle(.secondary)
                     if filled {
                         Text(player.playerName).font(.system(size: 24, weight: .bold))
                         Text(player.deckName).font(.headline)

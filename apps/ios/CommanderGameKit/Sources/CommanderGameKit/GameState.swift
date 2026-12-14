@@ -3,9 +3,21 @@ import Foundation
 /// Seats in clockwise play order around the table.
 public enum SeatPosition: String, Codable, CaseIterable, Sendable, Hashable {
     case bottom, left, top, right
+    /// The second seat on a long edge, used only at five and six players.
+    case bottom2, top2
 
-    /// `CLOCKWISE` on the web: bottom → left → top → right → bottom.
-    public static let clockwise: [SeatPosition] = [.bottom, .left, .top, .right]
+    /// `CLOCKWISE` on the web: bottom → bottom2 → left → top → top2 → right →
+    /// bottom. Smaller tables leave seats empty and the turn loops skip them.
+    public static let clockwise: [SeatPosition] = [.bottom, .bottom2, .left, .top, .top2, .right]
+
+    /// "Bottom 2" for `bottom2`: the seat's name as shown to players.
+    public var label: String {
+        switch self {
+        case .bottom2: "Bottom 2"
+        case .top2: "Top 2"
+        default: rawValue.capitalized
+        }
+    }
     var clockwiseIndex: Int { SeatPosition.clockwise.firstIndex(of: self)! }
 }
 

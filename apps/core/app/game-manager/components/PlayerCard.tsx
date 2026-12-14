@@ -207,6 +207,8 @@ export interface PlayerCardProps {
   seatCode?: string;
   remoteConnected: boolean;
   soundEnabled: boolean;
+  /** Half-width seat: the Counters drawer starts closed so life and commander damage fit. */
+  narrow?: boolean;
   highlightMode: boolean;
   isHighlighted: boolean;
   isCurrentPlayer: boolean;
@@ -341,7 +343,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
     viewer, sizes, position, timer, animations, longPress,
     player, playerIdx, allPlayers, commanderDamage, computedLifeColor,
     isCurrentPlayer, highlightMode, isHighlighted, isWarning,
-    seatCode, remoteConnected, remoteMode, soundEnabled, themeMode,
+    seatCode, remoteConnected, remoteMode, soundEnabled, narrow, themeMode,
     lifeKillOpponents, onLifeKillSelect, poisonKillOpponents, onPoisonKillSelect,
     onLifeChange, onPoisonChange, onEnergyChange, onExperienceChange, onSpeedChange, onCommanderTaxChange,
     handleCmdDmgChange,
@@ -374,7 +376,7 @@ function PlayerCardImpl(props: PlayerCardProps) {
   const [openSnapshotKey, setOpenSnapshotKey] = useState<string | null>(null);
   const [focusedControl, setFocusedControl] = useState<FocusedControl>(null);
   const [qrOpen, setQrOpen] = useState(false);
-  const [countersOpen, setCountersOpen] = useState(true);
+  const [countersOpen, setCountersOpen] = useState(!narrow);
   // Commander Damage column is a collapsible drawer too (host board only), mirror
   // of the Counters drawer on the opposite (inner) edge.
   const [cmdDmgOpen, setCmdDmgOpen] = useState(true);
@@ -925,7 +927,10 @@ function PlayerCardImpl(props: PlayerCardProps) {
                 // one closed (medium) → both closed (largest). Applies to both the
                 // remote (dvmax) and host (dvh) size ramps.
                 fontSize={(() => {
-                  const closed = (countersOpen ? 0 : 1) + (cmdDmgOpen ? 0 : 1);
+                  const closedDrawers = (countersOpen ? 0 : 1) + (cmdDmgOpen ? 0 : 1);
+                  // A half-width seat has about one drawer's worth less room, so
+                  // it sits one step down the ramp.
+                  const closed = narrow && !remoteMode ? Math.max(0, closedDrawers - 1) : closedDrawers;
                   if (!remoteMode) {
                     return closed === 0 ? 'clamp(34px, 10dvh, 112px)' : closed === 1 ? 'clamp(46px, 15dvh, 176px)' : 'clamp(60px, 20dvh, 240px)';
                   }

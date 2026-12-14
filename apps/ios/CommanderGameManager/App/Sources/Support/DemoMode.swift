@@ -73,6 +73,18 @@ enum DemoMode {
         #endif
     }
 
+    /// `-demoPlayers <2...6>` (with `-demoBoard`): how many seats the demo
+    /// board has. Two-Headed Giant is always four.
+    static var boardSeatCount: Int {
+        #if DEBUG
+        guard !wantsTwoHeadedGiant, let i = CommandLine.arguments.firstIndex(of: "-demoPlayers"), i + 1 < CommandLine.arguments.count,
+              let n = Int(CommandLine.arguments[i + 1]) else { return 4 }
+        return min(max(n, 2), 6)
+        #else
+        return 4
+        #endif
+    }
+
     static var wantsOneVsOne: Bool {
         #if DEBUG
         CommandLine.arguments.contains("-demo1v1")
@@ -83,12 +95,15 @@ enum DemoMode {
 
     static let players: [(String, String)] = [
         ("demo-rick", "Rick"), ("demo-sam", "Sam"), ("demo-amy", "Amy"), ("demo-jo", "Jo"),
+        ("demo-lee", "Lee"), ("demo-kit", "Kit"),
     ]
     static let decks: [(String, String, String, String, String?)] = [
         ("demo-d1", "demo-rick", "Weapons", "Kaalia of the Vast", nil),
         ("demo-d2", "demo-sam", "Shardly Working", "Thraximundar", nil),
         ("demo-d3", "demo-amy", "Stoned Immaculate", "Atraxa, Praetors' Voice", nil),
         ("demo-d4", "demo-jo", "Sonic Self Defense Rush", "Tymna the Weaver", "Thrasios, Triton Hero"),
+        ("demo-d5", "demo-lee", "Group Hug", "Kynaios and Tiro of Meletis", nil),
+        ("demo-d6", "demo-kit", "Lands Matter", "Lord Windgrace", nil),
     ]
 
     @MainActor
@@ -110,16 +125,17 @@ enum DemoMode {
     /// real cache when it holds enough distinct players with decks.
     @MainActor
     static func board(from context: ModelContext) -> ActiveGame {
-        var s = GameSetup.seatingState(playerCount: 4, startingLife: wantsTwoHeadedGiant ? 30 : 40, turnTimerSeconds: 300, gameType: wantsTwoHeadedGiant ? .twoHeadedGiant : .standard, onePilotPerTeam: wantsOneVsOne)
+        let count = boardSeatCount
+        var s = GameSetup.seatingState(playerCount: count, startingLife: wantsTwoHeadedGiant ? 30 : 40, turnTimerSeconds: 300, gameType: wantsTwoHeadedGiant ? .twoHeadedGiant : .standard, onePilotPerTeam: wantsOneVsOne)
         var seats: [GameSetup.Seat] = []
         let cached = (try? context.fetch(FetchDescriptor<CachedDeck>(sortBy: [SortDescriptor(\.name)]))) ?? []
         var usedPlayers = Set<String>()
-        for d in cached where !usedPlayers.contains(d.playerId) && seats.count < 4 && !d.id.hasPrefix("demo-") {
+        for d in cached where !usedPlayers.contains(d.playerId) && seats.count < count && !d.id.hasPrefix("demo-") {
             usedPlayers.insert(d.playerId)
             seats.append(GameSetup.Seat(playerId: d.playerId, playerName: d.playerName, deckId: d.id, deckName: d.name,
                                         commander: CommanderInfo(name: d.commander), partner: d.partner.map { CommanderInfo(name: $0) }))
         }
-        if seats.count < 4 {
+        if seats.count < count {
             seats = decks.map { d in
                 let owner = players.first { $0.0 == d.1 }!
                 return GameSetup.Seat(playerId: owner.0, playerName: owner.1, deckId: d.0, deckName: d.2,
@@ -135,7 +151,7 @@ enum DemoMode {
                 seats[i].playerName = pilot.playerName
             }
         }
-        for (i, seat) in seats.prefix(4).enumerated() { s = GameSetup.seating(s, idx: i, seat: seat) }
+        for (i, seat) in seats.prefix(count).enumerated() { s = GameSetup.seating(s, idx: i, seat: seat) }
         s = GameSetup.start(GameSetup.chooseFirstPlayer(s, idx: 0), now: GameReducer.nowMillis())
         let initial = s
         let events: [LiveGameEvent] = [

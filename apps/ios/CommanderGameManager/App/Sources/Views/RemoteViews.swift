@@ -92,7 +92,7 @@ struct JoinTableView: View {
                                     Text(t.peer.displayName).font(.headline)
                                     HStack {
                                         ForEach(SeatPosition.clockwise, id: \.self) { pos in
-                                            Button(pos.rawValue.capitalized) { client.join(t, seat: pos) }.buttonStyle(.bordered).controlSize(.small)
+                                            Button(pos.label) { client.join(t, seat: pos) }.buttonStyle(.bordered).controlSize(.small)
                                         }
                                     }
                                 }

@@ -358,12 +358,13 @@ public enum GameReducer {
         if state.isTwoHeadedGiant { return passTeamTurn(state, direction: +1, now: now) }
         let players = state.players
         let firstIdx = state.firstPlayerIdx ?? 0
+        let ring = SeatPosition.clockwise.count
         let curCW = players[state.currentPlayerIdx].position.clockwiseIndex
         let firstCW = players[firstIdx].position.clockwiseIndex
         var nextPlayerIdx = -1
         var stepsToNext = 0
-        for step in 1...4 {
-            let nextPos = SeatPosition.clockwise[(curCW + step) % 4]
+        for step in 1...ring {
+            let nextPos = SeatPosition.clockwise[(curCW + step) % ring]
             if let idx = players.firstIndex(where: { $0.position == nextPos && !$0.isEliminated }) {
                 nextPlayerIdx = idx
                 stepsToNext = step
@@ -371,7 +372,7 @@ public enum GameReducer {
             }
         }
         if nextPlayerIdx == -1 { return state }
-        let distToFirst = (firstCW - curCW + 4) % 4
+        let distToFirst = (firstCW - curCW + ring) % ring
         let newTurnNumber = (distToFirst >= 1 && distToFirst <= stepsToNext) ? state.turnNumber + 1 : state.turnNumber
         var out = state
         out.currentPlayerIdx = nextPlayerIdx
@@ -385,12 +386,13 @@ public enum GameReducer {
         if state.isTwoHeadedGiant { return passTeamTurn(state, direction: -1, now: now) }
         let players = state.players
         let firstIdx = state.firstPlayerIdx ?? 0
+        let ring = SeatPosition.clockwise.count
         let curCW = players[state.currentPlayerIdx].position.clockwiseIndex
         let firstCW = players[firstIdx].position.clockwiseIndex
         var prevPlayerIdx = -1
         var stepsBack = 0
-        for step in 1...4 {
-            let prevPos = SeatPosition.clockwise[(curCW - step + 4) % 4]
+        for step in 1...ring {
+            let prevPos = SeatPosition.clockwise[(curCW - step + ring) % ring]
             if let idx = players.firstIndex(where: { $0.position == prevPos && !$0.isEliminated }) {
                 prevPlayerIdx = idx
                 stepsBack = step
@@ -398,7 +400,7 @@ public enum GameReducer {
             }
         }
         if prevPlayerIdx == -1 { return state }
-        let distBackToFirst = (curCW - firstCW + 4) % 4
+        let distBackToFirst = (curCW - firstCW + ring) % ring
         let wouldDecrement = distBackToFirst < stepsBack
         if wouldDecrement && state.turnNumber == 1 { return state }
         var out = state

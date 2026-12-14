@@ -10,12 +10,18 @@
 import type { GameManagerState, CommanderDamageMap, LiveGameEvent, DayNight } from '@/lib/types';
 import { MAX_SPEED } from '@/lib/types';
 
-export const CLOCKWISE: ReadonlyArray<'bottom' | 'left' | 'top' | 'right'> = [
+// Every seat the board can hold, in clockwise turn order. 'bottom2' and 'top2'
+// are the second seats on the long edges, used only at five and six players;
+// smaller tables leave them empty and the turn loops skip them.
+export const CLOCKWISE: ReadonlyArray<GameManagerState['players'][number]['position']> = [
   'bottom',
+  'bottom2',
   'left',
   'top',
+  'top2',
   'right',
 ];
+const RING = CLOCKWISE.length;
 
 // In Two-Headed Giant a team loses at 15 poison counters (vs 10 for a single
 // player) and at 21 combat damage from a single commander (same as standard).
@@ -464,8 +470,8 @@ export function applyPassTurn(state: GameManagerState): GameManagerState {
   const firstCW = CLOCKWISE.indexOf(players[firstIdx].position);
   let nextPlayerIdx = -1;
   let stepsToNext = 0;
-  for (let step = 1; step <= 4; step++) {
-    const nextPos = CLOCKWISE[(curCW + step) % 4];
+  for (let step = 1; step <= RING; step++) {
+    const nextPos = CLOCKWISE[(curCW + step) % RING];
     const idx = players.findIndex((p) => p.position === nextPos && !p.isEliminated);
     if (idx !== -1) {
       nextPlayerIdx = idx;
@@ -474,7 +480,7 @@ export function applyPassTurn(state: GameManagerState): GameManagerState {
     }
   }
   if (nextPlayerIdx === -1) return state;
-  const distToFirst = (firstCW - curCW + 4) % 4;
+  const distToFirst = (firstCW - curCW + RING) % RING;
   const newTurnNumber =
     distToFirst >= 1 && distToFirst <= stepsToNext ? turnNumber + 1 : turnNumber;
   return {
@@ -500,8 +506,8 @@ export function applyPrevTurn(state: GameManagerState): GameManagerState {
   const firstCW = CLOCKWISE.indexOf(players[firstIdx].position);
   let prevPlayerIdx = -1;
   let stepsBack = 0;
-  for (let step = 1; step <= 4; step++) {
-    const prevPos = CLOCKWISE[(curCW - step + 4) % 4];
+  for (let step = 1; step <= RING; step++) {
+    const prevPos = CLOCKWISE[(curCW - step + RING) % RING];
     const idx = players.findIndex((p) => p.position === prevPos && !p.isEliminated);
     if (idx !== -1) {
       prevPlayerIdx = idx;
@@ -510,7 +516,7 @@ export function applyPrevTurn(state: GameManagerState): GameManagerState {
     }
   }
   if (prevPlayerIdx === -1) return state;
-  const distBackToFirst = (curCW - firstCW + 4) % 4;
+  const distBackToFirst = (curCW - firstCW + RING) % RING;
   const wouldDecrement = distBackToFirst < stepsBack;
   if (wouldDecrement && turnNumber === 1) return state;
   const newTurnNumber = wouldDecrement ? Math.max(1, turnNumber - 1) : turnNumber;

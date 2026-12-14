@@ -20,12 +20,14 @@ interface Props {
  */
 export function BracketMismatchBanner({ slots, thresholdSpread = 2 }: Props) {
   // Hooks must run in stable order, so we always call useDeckBracket for the
-  // 4 possible slot positions (game manager supports 2-4 players).
+  // 6 possible slot positions (game manager supports 2-6 players).
   const b0 = useDeckBracket(slots[0]?.deckId, slots[0]?.commander);
   const b1 = useDeckBracket(slots[1]?.deckId, slots[1]?.commander);
   const b2 = useDeckBracket(slots[2]?.deckId, slots[2]?.commander);
   const b3 = useDeckBracket(slots[3]?.deckId, slots[3]?.commander);
-  const all = [b0, b1, b2, b3];
+  const b4 = useDeckBracket(slots[4]?.deckId, slots[4]?.commander);
+  const b5 = useDeckBracket(slots[5]?.deckId, slots[5]?.commander);
+  const all = [b0, b1, b2, b3, b4, b5];
 
   const resolved: Array<{ name: string; bracket: number }> = [];
   for (let i = 0; i < slots.length; i++) {

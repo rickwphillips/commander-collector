@@ -130,6 +130,8 @@ export function GameSetup({ onStart, initial }: GameSetupProps) {
                   <ToggleButton value={2} disabled={gameType === '2hg'}>2</ToggleButton>
                   <ToggleButton value={3} disabled={gameType === '2hg'}>3</ToggleButton>
                   <ToggleButton value={4}>4</ToggleButton>
+                  <ToggleButton value={5} disabled={gameType === '2hg'}>5</ToggleButton>
+                  <ToggleButton value={6} disabled={gameType === '2hg'}>6</ToggleButton>
                 </ToggleButtonGroup>
                 {gameType === '2hg' && (
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
