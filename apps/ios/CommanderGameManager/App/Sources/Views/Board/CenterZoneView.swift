@@ -33,7 +33,7 @@ struct CenterZoneView: View {
     @State private var dice = DiceModel()
     @State private var rules = RulesGuruChat()
 
-    enum Panel { case dice, settings, notes, pick, houseRules }
+    enum Panel { case dice, settings, notes, pick, houseRules, names }
 
     private var state: GameState { session.state }
     private var is2hg: Bool { state.isTwoHeadedGiant }
@@ -99,6 +99,7 @@ struct CenterZoneView: View {
         case .notes: notesOverlay
         case .pick: pickOverlay
         case .houseRules: houseRulesOverlay
+        case .names: namesOverlay
         }
     }
 
@@ -365,6 +366,8 @@ struct CenterZoneView: View {
                             .disabled(!settings.bugsAllowed)
                             .accessibilityIdentifier("spawnBug")
                     }
+                    Button { panel = .names } label: { Label("Names", systemImage: "person.text.rectangle").frame(maxWidth: .infinity) }
+                        .accessibilityIdentifier("showNames")
                     Button { notesDraft = state.notes; panel = .notes } label: { Label("Notes", systemImage: "note.text").frame(maxWidth: .infinity) }
                         .tint(state.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : .accentColor)
                     Button { closePanel { showLog = true } } label: { Label("Game Log", systemImage: "list.bullet").frame(maxWidth: .infinity) }
@@ -392,6 +395,30 @@ struct CenterZoneView: View {
             SettingSwitch("Dark", id: "darkToggle", scale: scale, isOn: Binding(get: { settings.darkMode }, set: { settings.darkMode = $0 }))
             SettingSwitch("Motion", id: "motionToggle", scale: scale, isOn: Binding(get: { settings.animationsEnabled }, set: { settings.setAnimations($0) }))
                 .disabled(settings.motionSettling)
+        }
+    }
+
+    /// Every player's deck and commanders in full, in turn order round the
+    /// table: the seat headers cut long ones short.
+    private var namesOverlay: some View {
+        overlayFrame(title: "Names") {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 230 : 180), spacing: 10, alignment: .topLeading)], alignment: .leading, spacing: compact ? 8 : 4) {
+                    ForEach(state.players.indices.filter { !state.players[$0].playerName.isEmpty }, id: \.self) { i in
+                        let p = state.players[i]
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(p.playerName).font(.system(size: compact ? 14 : 13, weight: .bold))
+                            Text(p.deckName).font(.system(size: compact ? 12 : 11))
+                            Text(p.commander.name + (p.partner.map { " / \($0.name)" } ?? "")).font(.system(size: compact ? 12 : 11)).foregroundStyle(.secondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("names-\(i)")
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 

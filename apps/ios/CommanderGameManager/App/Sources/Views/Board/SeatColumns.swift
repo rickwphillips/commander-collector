@@ -37,7 +37,7 @@ struct CommanderDamageColumn: View {
                     }
                     VStack(spacing: 0) {
                             HStack(spacing: 4) {
-                                Text("CMD DAMAGE").font(.system(size: sizes.label, weight: .semibold)).kerning(0.5).foregroundStyle(.secondary)
+                                Text("CMD DAMAGE").font(.system(size: sizes.label, weight: .semibold)).kerning(0.5).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
                                 if high { Text("⚠").font(.system(size: sizes.label)).foregroundStyle(Theme.danger) }
                                 Spacer()
                                 Button(showPlayer ? "Player" : "CMD") { settings.toggleShowPlayerName(me.playerId) }
@@ -45,17 +45,17 @@ struct CommanderDamageColumn: View {
                             }
                             .padding(.horizontal, 4).padding(.top, 3)
                         if compact {
-                            // A phone seat is too short for the rows, and a scroll
-                            // view inside a rotated seat renders soft: one chip per
+                            // A phone seat is too short for the rows: one chip per
                             // commander instead (name opens the snapshot, value the modal).
-                            FlowLayout(spacing: 8, rowSpacing: 6) {
-                                ForEach(state.players.indices.filter { $0 != targetIdx }, id: \.self) { src in
-                                    damageChip(src, partner: false)
-                                    if state.players[src].partner != nil { damageChip(src, partner: true) }
+                            WrappingOrScrolling { tight in
+                                FlowLayout(spacing: tight ? 4 : 8, rowSpacing: tight ? 4 : 6) {
+                                    ForEach(state.players.indices.filter { $0 != targetIdx }, id: \.self) { src in
+                                        damageChip(src, partner: false, tight: tight)
+                                        if state.players[src].partner != nil { damageChip(src, partner: true, tight: tight) }
+                                    }
                                 }
+                                .padding(tight ? 4 : 6)
                             }
-                            .padding(6)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         } else {
                             CenteredOrScrolling { compact in
                                 VStack(spacing: compact ? SeatPanel.compactDrawerRowSpacing : SeatPanel.drawerRowSpacing) {
@@ -75,7 +75,7 @@ struct CommanderDamageColumn: View {
         }
     }
 
-    private func damageChip(_ src: Int, partner: Bool) -> some View {
+    private func damageChip(_ src: Int, partner: Bool, tight: Bool) -> some View {
         let source = state.players[src]
         let dmg = state.commanderDamage[targetIdx, src]
         let value = partner ? dmg.fromPartner : dmg.fromCommander
@@ -83,30 +83,38 @@ struct CommanderDamageColumn: View {
         let isActive = state.firstPlayerIdx != nil && state.currentPlayerIdx == src && !partner
         let id = "s\(targetIdx)-cmd-\(src)" + (partner ? "-partner" : "")
         let art = partner ? (source.partner?.name ?? source.commander.name) : source.commander.name
-        // Art, name, value: the opponent's commander is recognisable at a glance.
-        return VStack(spacing: 3) {
-            CommanderArt(name: art, height: 30)
-                .opacity(source.isEliminated ? 0.5 : 1)
-                .onTapGesture { overlay = .preview(name: art, back: .drawer(.commanderDamage)) }
-            Text(name)
-                .font(.system(size: 10, weight: isActive ? .bold : .regular))
-                .foregroundStyle(source.isEliminated ? .secondary : isActive ? Color.accentColor : .primary)
-                .strikethrough(source.isEliminated).lineLimit(1).truncationMode(.tail)
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                .accessibilityIdentifier("\(id)-name")
-                .onTapGesture { overlay = .snapshot(sourceIdx: src, partner: partner) }
-            Text("\(value)")
-                .font(.system(size: sizes.value, weight: .bold).monospacedDigit())
-                .foregroundStyle(source.isEliminated && value < 21 ? .secondary : Theme.commanderDamageValueColor(value, scheme: scheme))
-                .frame(maxWidth: .infinity, minHeight: 26)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
-                .contentShape(Rectangle())
-                .accessibilityIdentifier("\(id)-value")
-                .onTapGesture { overlay = .focus(.commanderDamage(sourceIdx: src, partner: partner)) }
+        let artView = CommanderArt(name: art, height: tight ? 24 : 30)
+            .opacity(source.isEliminated ? 0.5 : 1)
+            .onTapGesture { overlay = .preview(name: art, back: .drawer(.commanderDamage)) }
+        let nameView = Text(name)
+            .font(.system(size: tight ? 9 : 10, weight: isActive ? .bold : .regular))
+            .foregroundStyle(source.isEliminated ? .secondary : isActive ? Color.accentColor : .primary)
+            .strikethrough(source.isEliminated).lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .accessibilityIdentifier("\(id)-name")
+            .onTapGesture { overlay = .snapshot(sourceIdx: src, partner: partner) }
+        let valueView = Text("\(value)")
+            .font(.system(size: sizes.value, weight: .bold).monospacedDigit())
+            .foregroundStyle(source.isEliminated && value < 21 ? .secondary : Theme.commanderDamageValueColor(value, scheme: scheme))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 26)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
+            .contentShape(Rectangle())
+            .accessibilityIdentifier("\(id)-value")
+            .onTapGesture { overlay = .focus(.commanderDamage(sourceIdx: src, partner: partner)) }
+        // Art, name, value: the opponent's commander is recognisable at a
+        // glance. Tight puts the value beside the art to save a line.
+        return VStack(spacing: tight ? 1 : 3) {
+            if tight {
+                HStack(spacing: 3) { artView; valueView }
+                nameView
+            } else {
+                artView; nameView; valueView
+            }
         }
-        .frame(width: 84)
-        .padding(4)
+        .frame(width: tight ? 60 : 84)
+        .padding(tight ? 2 : 4)
         .background(GlassBacking(active: glass))
     }
 
@@ -136,6 +144,8 @@ struct CommanderDamageRow: View {
     /// sitting above it (the 2HG team panel, which is short of height).
     var inline = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.narrowSeat) private var narrow
+    private var stepperSize: StepperSize { narrow ? sizes.stepper : sizes.damageStepper }
 
     private var state: GameState { session.state }
     private var source: PlayerState { state.players[sourceIdx] }
@@ -164,7 +174,7 @@ struct CommanderDamageRow: View {
         let value = partner ? damage.fromPartner : damage.fromCommander
         let name = partner ? (source.partner?.name ?? "") : (showPlayer ? source.playerName : source.commander.name)
         return StepperControl(value: value, color: valueColor(value),
-                              max: 21, disableDec: source.isEliminated, glass: glass, size: sizes.damageStepper,
+                              max: 21, disableDec: source.isEliminated, glass: glass, size: stepperSize,
                               focus: .commanderDamage(sourceIdx: sourceIdx, partner: partner),
                               identifier: partner ? "s\(targetIdx)-cmd-\(sourceIdx)-partner" : "s\(targetIdx)-cmd-\(sourceIdx)", overlay: $overlay,
                               onChange: { session.dispatch(.commanderDamageChange(targetIdx: targetIdx, sourceIdx: sourceIdx, isPartner: partner, delta: $0)) }) {
@@ -193,21 +203,13 @@ struct CommanderDamageRow: View {
             // the badges, dealt figure and stepper sit underneath.
             nameLine(showPlayer ? source.playerName : source.commander.name, partner: false)
             StepperControl(value: damage.fromCommander, color: valueColor(damage.fromCommander),
-                           max: 21, disableDec: source.isEliminated, glass: glass, size: sizes.damageStepper,
+                           max: 21, disableDec: source.isEliminated, glass: glass, size: stepperSize,
                            focus: .commanderDamage(sourceIdx: sourceIdx, partner: false), identifier: "s\(targetIdx)-cmd-\(sourceIdx)", overlay: $overlay,
                            footer: AnyView(statusLine),
                            onChange: { session.dispatch(.commanderDamageChange(targetIdx: targetIdx, sourceIdx: sourceIdx, isPartner: false, delta: $0)) }) {
                 HStack(spacing: 8) {
-                    // 2HG: life is shared, and the team total is already on the panel.
-                    if !state.isTwoHeadedGiant {
-                        Text("♥\(source.life)").font(.system(size: sizes.source * 1.15, weight: .heavy))
-                            .foregroundStyle(Theme.lifeColor(source.life, startingLife: state.startingLife) ?? .accentColor)
-                    }
-                    if dealt.total > 0 {
-                        Text("\u{2694}\u{FE0E}\(viewer.partner != nil ? "\(dealt.fromCommander)/\(dealt.fromPartner)" : "\(dealt.total)")")
-                            .font(.system(size: sizes.source * 1.15, weight: .black))
-                            .foregroundStyle(dealt.total >= 21 ? Theme.danger : Theme.dealtOrange)
-                    }
+                    // A narrow seat shows these under the stepper instead.
+                    if !narrow { figures(scale: 1.15) }
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .contentShape(Rectangle())
@@ -216,13 +218,27 @@ struct CommanderDamageRow: View {
             if let partner = source.partner {
                 nameLine(partner.name, partner: true)
                 StepperControl(value: damage.fromPartner, color: valueColor(damage.fromPartner),
-                               max: 21, disableDec: source.isEliminated, glass: glass, size: sizes.damageStepper,
+                               max: 21, disableDec: source.isEliminated, glass: glass, size: stepperSize,
                                focus: .commanderDamage(sourceIdx: sourceIdx, partner: true), identifier: "s\(targetIdx)-cmd-\(sourceIdx)-partner", overlay: $overlay,
                                onChange: { session.dispatch(.commanderDamageChange(targetIdx: targetIdx, sourceIdx: sourceIdx, isPartner: true, delta: $0)) }) {
                     Color.clear.frame(height: 1).contentShape(Rectangle())
                         .onTapGesture { overlay = .snapshot(sourceIdx: sourceIdx, partner: true) }
                 }
             }
+        }
+    }
+
+    /// The opponent's life, and the commander damage you have dealt them.
+    @ViewBuilder private func figures(scale: CGFloat) -> some View {
+        // 2HG: life is shared, and the team total is already on the panel.
+        if !state.isTwoHeadedGiant {
+            Text("♥\(source.life)").font(.system(size: sizes.source * scale, weight: .heavy))
+                .foregroundStyle(Theme.lifeColor(source.life, startingLife: state.startingLife) ?? .accentColor)
+        }
+        if dealt.total > 0 {
+            Text("\u{2694}\u{FE0E}\(viewer.partner != nil ? "\(dealt.fromCommander)/\(dealt.fromPartner)" : "\(dealt.total)")")
+                .font(.system(size: sizes.source * scale, weight: .black))
+                .foregroundStyle(dealt.total >= 21 ? Theme.danger : Theme.dealtOrange)
         }
     }
 
@@ -243,7 +259,10 @@ struct CommanderDamageRow: View {
 
     /// Their other statuses, on a line beneath the stepper inside its backing.
     private var statusLine: some View {
-        PlayerStatusBadges(player: source, size: sizes.badge, startingLife: state.startingLife, showLife: false, showTax: false, showPoison: !state.isTwoHeadedGiant, poisonDanger: state.isTwoHeadedGiant ? GameReducer.twoHeadedGiantPoisonThreshold : 10)
+        HStack(alignment: .top, spacing: 5) {
+            if narrow { figures(scale: 0.8).fixedSize() }
+            PlayerStatusBadges(player: source, size: sizes.badge, startingLife: state.startingLife, showLife: false, showTax: false, showPoison: !state.isTwoHeadedGiant, poisonDanger: state.isTwoHeadedGiant ? GameReducer.twoHeadedGiantPoisonThreshold : 10)
+        }
             .padding(.horizontal, 4).padding(.top, -3).padding(.bottom, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -315,6 +334,8 @@ struct CountersColumn: View {
     let sizes: SeatPanel.Sizes
     var showRail = true
     @Environment(\.compactTable) private var compact
+    /// The glyph alone names the counter; its name would shrink to a letter.
+    @Environment(\.narrowSeat) private var narrow
 
     private var p: PlayerState { session.state.players[idx] }
     private var poisonProgress: Double { min(Double(p.poison) / Double(poisonLethal), 1) }
@@ -328,19 +349,20 @@ struct CountersColumn: View {
                     Text("COUNTERS").font(.system(size: sizes.label, weight: .semibold)).kerning(0.5).foregroundStyle(.secondary).padding(.horizontal, 6).padding(.top, 3)
                     if compact {
                         // Phone: glyph + value chips that wrap (see CommanderDamageColumn).
-                        FlowLayout(spacing: 14, rowSpacing: 12) {
-                            chip(CounterGlyph(kind: .tax, size: sizes.source * 1.3, taxValue: p.commanderTax), value: p.commanderTax, color: p.commanderTax > 0 ? .orange : .secondary, focus: .tax(partner: false))
+                        WrappingOrScrolling { tight in
+                        FlowLayout(spacing: tight ? 6 : 14, rowSpacing: tight ? 6 : 12) {
+                            chip(tight: tight, CounterGlyph(kind: .tax, size: sizes.source * 1.3, taxValue: p.commanderTax), value: p.commanderTax, color: p.commanderTax > 0 ? .orange : .secondary, focus: .tax(partner: false))
                             if p.partner != nil {
-                                chip(CounterGlyph(kind: .tax, size: sizes.source * 1.3, taxValue: p.partnerCommanderTax), value: p.partnerCommanderTax, color: p.partnerCommanderTax > 0 ? .orange : .secondary, focus: .tax(partner: true))
+                                chip(tight: tight, CounterGlyph(kind: .tax, size: sizes.source * 1.3, taxValue: p.partnerCommanderTax), value: p.partnerCommanderTax, color: p.partnerCommanderTax > 0 ? .orange : .secondary, focus: .tax(partner: true))
                             }
-                            chip(CounterGlyph(kind: .energy, size: sizes.source * 1.3), value: p.energy, color: p.energy > 0 ? Theme.energyCyan : .secondary, focus: .energy)
-                            chip(CounterGlyph(kind: .xp, size: sizes.source * 1.3), value: p.experience, color: p.experience > 0 ? Theme.gold : .secondary, focus: .experience)
-                            chip(CounterGlyph(kind: .speed, size: sizes.source * 1.3, speed: p.speedValue), value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, focus: .speed, max: PlayerState.maxSpeed, valueText: p.speedValueText)
-                            chip(CounterGlyph(kind: .poison, size: sizes.source * 1.3, poison: p.poison, poisonDanger: poisonLethal), value: p.poison,
+                            chip(tight: tight, CounterGlyph(kind: .energy, size: sizes.source * 1.3), value: p.energy, color: p.energy > 0 ? Theme.energyCyan : .secondary, focus: .energy)
+                            chip(tight: tight, CounterGlyph(kind: .xp, size: sizes.source * 1.3), value: p.experience, color: p.experience > 0 ? Theme.gold : .secondary, focus: .experience)
+                            chip(tight: tight, CounterGlyph(kind: .speed, size: sizes.source * 1.3, speed: p.speedValue), value: p.speedValue, color: p.speedValue > 0 ? Theme.speedRed : .secondary, focus: .speed, max: PlayerState.maxSpeed, valueText: p.speedValueText)
+                            chip(tight: tight, CounterGlyph(kind: .poison, size: sizes.source * 1.3, poison: p.poison, poisonDanger: poisonLethal), value: p.poison,
                                  color: p.poison >= poisonLethal ? Theme.danger : p.poison > 0 ? Theme.poisonGreen : .secondary, focus: .poison, max: poisonLethal)
                         }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(tight ? 4 : 10)
+                        }
                     } else {
                     CenteredOrScrolling { compact in
                         VStack(spacing: compact ? SeatPanel.compactDrawerRowSpacing : SeatPanel.drawerRowSpacing) {
@@ -375,18 +397,19 @@ struct CountersColumn: View {
     }
 
     /// One counter as a tappable chip; the tap opens its focus modal.
-    private func chip(_ glyph: CounterGlyph, value: Int, color: Color, focus: FocusTarget, max: Int? = nil, valueText: String? = nil) -> some View {
-        HStack(spacing: 8) {
+    private func chip(tight: Bool, _ glyph: CounterGlyph, value: Int, color: Color, focus: FocusTarget, max: Int? = nil, valueText: String? = nil) -> some View {
+        HStack(spacing: tight ? 5 : 8) {
             glyph
             Text(valueText ?? "\(value)")
-                .font(.system(size: sizes.value * 1.35, weight: .bold).monospacedDigit())
+                .font(.system(size: sizes.value * (tight ? 1.15 : 1.35), weight: .bold).monospacedDigit())
                 .foregroundStyle(color)
                 .blur(radius: blur)
                 .accessibilityIdentifier("s\(idx)-\(focus.id)-value")
             if let max { Text("/\(max)").font(.system(size: sizes.label * 1.1)).foregroundStyle(.secondary) }
         }
-        .frame(minWidth: 72, minHeight: 40)
-        .padding(.horizontal, 12).padding(.vertical, 6)
+        .fixedSize()
+        .frame(minWidth: tight ? 46 : 72, minHeight: tight ? 34 : 40)
+        .padding(.horizontal, tight ? 6 : 12).padding(.vertical, tight ? 2 : 6)
         .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
         .background(GlassBacking(active: glass))
         .contentShape(Rectangle())
@@ -397,8 +420,8 @@ struct CountersColumn: View {
         StepperControl(value: value, valueText: valueText, color: color, max: max, reserveMax: max == nil, glass: glass, size: sizes.stepper, valueBlur: blur, focus: focus, identifier: "s\(idx)-\(focus.id)", overlay: $overlay, onChange: onChange) {
             HStack(spacing: 4) {
                 glyph
-                Text(label).font(.system(size: sizes.label)).foregroundStyle(.secondary).lineLimit(label.count > 14 ? 2 : 1).minimumScaleFactor(0.6).lineSpacing(-2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !narrow { Text(label).font(.system(size: sizes.label)).foregroundStyle(.secondary).lineLimit(label.count > 14 ? 2 : 1).minimumScaleFactor(0.6).lineSpacing(-2)
+                    .frame(maxWidth: .infinity, alignment: .leading) }
             }
             .blur(radius: blur)
         }
@@ -419,7 +442,8 @@ struct CountersColumn: View {
                     .rotationEffect(.degrees(open ? 180 : 0))
                     .frame(maxHeight: .infinity)
             }
-            .padding(.top, 6)
+            // Level with the other rail's chevron unless a summary sits above it.
+            .padding(.top, open || miniSummary.isEmpty ? 0 : 6)
             .frame(width: 24).frame(maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -483,6 +507,22 @@ struct FlowLayout: Layout {
             x += s.width + spacing
             rowH = max(rowH, s.height)
         }
+    }
+}
+
+/// Phone drawers: chips wrap at their normal size when the seat has the room,
+/// then at a tighter size (the shared-edge seats at five and six players), and
+/// scroll only when even those are too tall.
+struct WrappingOrScrolling<Content: View>: View {
+    @ViewBuilder let content: (_ tight: Bool) -> Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content(false)
+            content(true)
+            ScrollView(.vertical) { content(true).frame(maxWidth: .infinity, alignment: .topLeading) }.scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

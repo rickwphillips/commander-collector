@@ -38,6 +38,40 @@ struct SeatQROverlay: View {
     var body: some View {
         ZStack {
             Theme.overlayBackground(scheme).onTapGesture(perform: onClose)
+            GeometryReader { geo in
+                Group {
+                    // The stacked layout needs about 270 pt of height.
+                    if geo.size.height < 270 { beside(geo.size) } else { stacked }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+        }
+        .transition(.opacity)
+    }
+
+    /// A short seat: the code as large as the seat allows, its caption beside it.
+    private func beside(_ space: CGSize) -> some View {
+        let url = WebTableHost.current?.seatURL(seat)
+        // QRCodeView adds its own white margin (8 pt a side).
+        let side = max(60, min(space.height - 28, space.width * 0.58, 180)).rounded(.down)
+        return HStack(spacing: 8) {
+            QRCodeView(text: url?.absoluteString ?? TableLink.joinURL(gameId: gameId, seat: seat).absoluteString, size: side)
+            VStack(spacing: 6) {
+                Text(url == nil ? "No Wi-Fi: scan from the Commander app" : connected ? "Phone connected" : "Scan with the phone camera")
+                    .font(.system(size: 11)).foregroundStyle(connected ? .green : .secondary)
+                Text("tap to close").font(.system(size: 10)).foregroundStyle(.tertiary)
+            }
+            .multilineTextAlignment(.center).minimumScaleFactor(0.8)
+            .frame(maxWidth: 120)
+        }
+        .padding(6)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onClose)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("seat-qr")
+    }
+
+    private var stacked: some View {
             VStack(spacing: 10) {
                 if let url = WebTableHost.current?.seatURL(seat) {
                     // The phone's camera opens this in its browser: the web player
@@ -57,8 +91,6 @@ struct SeatQROverlay: View {
                 Text("tap to close").font(.caption2).foregroundStyle(.tertiary)
             }
             .padding(12)
-        }
-        .transition(.opacity)
     }
 }
 

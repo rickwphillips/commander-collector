@@ -144,7 +144,10 @@ final class BoardFlowUITests: XCTestCase {
         turnOnRandom()
         waitFor("continueToSeating").tap()
         waitFor("pickFirst").tap()
-        app.buttons["Amy"].firstMatch.tap()
+        // Four of the six demo players are drawn; pick whichever is offered.
+        let offered = app.buttons.matching(NSPredicate(format: "label IN %@", ["Rick", "Sam", "Amy", "Jo", "Lee", "Kit"])).firstMatch
+        XCTAssertTrue(offered.waitForExistence(timeout: 5))
+        offered.tap()
         // Picking who goes first starts the game straight away.
         waitFor("nextTurn")
         XCTAssertTrue(text(containing: "Turn 1").waitForExistence(timeout: 5))
@@ -375,6 +378,119 @@ final class BoardFlowUITests: XCTestCase {
         for _ in 0..<5 { el("nextTurn").tap() }
         XCTAssertTrue(text(containing: "Turn 2").waitForExistence(timeout: 5))
     }
+
+    /// A shared-edge seat is narrow: every counter must still be inside the
+    /// seat and tappable, the drawers take turns, and the last opponent's
+    /// damage is reachable (by scrolling if need be).
+    func testSixPlayerDrawersFitTheSeat() {
+        launch(["-demoBoard", "-demoPlayers", "6"])
+        waitFor("s0-life")
+        el("s0-counters-rail").tap()
+        for id in ["tax-false", "energy", "xp", "speed", "poison"] {
+            XCTAssertTrue(waitFor("s0-\(id)-value").isHittable, "\(id) is cut off")
+            if !phone {
+                XCTAssertTrue(el("s0-\(id)-dec").isHittable, "\(id) minus is cut off")
+                XCTAssertTrue(el("s0-\(id)-inc").isHittable, "\(id) plus is cut off")
+            }
+        }
+        if phone { el("s0-drawer-close").tap() }
+        el("s0-cmd-rail").tap()
+        let last = waitFor("s0-cmd-5-value")
+        if !phone { XCTAssertFalse(el("s0-poison-value").exists, "Counters should close when Commander Damage opens") }
+        // Seat 0 is upright, so its rows scroll with an ordinary upward drag.
+        for _ in 0..<4 where !last.isHittable {
+            let from = el("s0-life").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .withOffset(CGVector(dx: waitFor("s0-cmd-rail").frame.midX - 70 - el("s0-life").frame.midX, dy: 60))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -140)))
+        }
+        XCTAssertTrue(last.isHittable, "the last opponent cannot be reached")
+        // Both life buttons clear the edge of a short-end seat.
+        XCTAssertTrue(el("s5-life-dec").isHittable)
+        XCTAssertTrue(el("s5-life-inc").isHittable)
+    }
+
+    /// Long names give way to the header's controls, and the gear menu has
+    /// them in full.
+    func testLongNamesTruncateAndGearMenuShowsThem() {
+        launch(["-demoBoard", "-demoPlayers", "6"])
+        let title = waitFor("s1-title"), pass = waitFor("passTurn"), menu = el("s1-menu")
+        XCTAssertGreaterThan(title.frame.width, 20)
+        XCTAssertFalse(title.frame.intersects(pass.frame), "the names run under Pass")
+        XCTAssertFalse(title.frame.intersects(menu.frame), "the names run under the + button")
+        // Jo's deck and partner commanders are the longest (a rotated seat).
+        XCTAssertFalse(waitFor("s3-title").frame.intersects(el("s3-menu").frame))
+        waitFor("openSettings").tap()
+        waitFor("showNames").tap()
+        let jo = waitFor("names-3")
+        XCTAssertTrue(jo.label.contains("Sonic Self Defense Rush"), jo.label)
+        XCTAssertTrue(jo.label.contains("Tymna the Weaver / Thrasios, Triton Hero"), jo.label)
+        el("closeOverlay").tap()
+        XCTAssertFalse(jo.waitForExistence(timeout: 1))
+    }
+
+    /// The life row must not push the right-hand rail off a narrow seat: the
+    /// rail ends where the header does (the + button plus its 8 pt margin).
+    func testRailsStayInsideNarrowSeats() {
+        launch(["-demoBoard", "-demoPlayers", "6"])
+        waitFor("s0-life")
+        for seat in 0...1 {
+            let left = el("s\(seat)-cmd-rail").frame, right = el("s\(seat)-counters-rail").frame
+            XCTAssertEqual(right.maxX, el("s\(seat)-menu").frame.maxX + 8, accuracy: 1, "seat \(seat)'s right rail is off the edge")
+            XCTAssertEqual(el("s\(seat)-life").frame.midX, (left.midX + right.midX) / 2, accuracy: 1.5, "seat \(seat)'s life is off centre")
+        }
+    }
+
+    /// The + menu on a narrow seat can always be closed, and its last row
+    /// reached.
+    func testPlusMenuClosesAndScrollsOnANarrowSeat() {
+        launch(["-demoBoard", "-demoPlayers", "6"])
+        waitFor("s0-menu").tap()
+        let first = app.staticTexts["Monarch"].firstMatch, last = waitFor("menu-PairPhone")
+        XCTAssertTrue(first.isHittable)
+        if phone {
+            el("s0-menu-close").tap()
+            XCTAssertTrue(expect(first, "exists == false", timeout: 3), "the close button did not close the menu")
+            waitFor("s0-menu").tap()
+            let row = app.staticTexts["City's Blessing"].firstMatch
+            let before = last.frame.midY
+            for _ in 0..<2 { row.press(forDuration: 0.05, thenDragTo: el("nextTurn")) }
+            // Either it all fitted, or dragging brought the last row up.
+            XCTAssertLessThan(last.frame.maxY, app.frame.maxY - 4, "the last menu row is cut off")
+            if before > app.frame.maxY - 20 { XCTAssertLessThan(last.frame.midY, before - 5, "the menu did not scroll") }
+        }
+        XCTAssertTrue(last.isHittable, "the last menu row cannot be reached")
+        last.tap()
+        XCTAssertTrue(expect(last, "exists == false", timeout: 3))
+    }
+    /// The value pop-up's controls all fit inside a narrow seat.
+    func testValuePopupFitsANarrowSeat() {
+        launch(["-demoBoard", "-demoPlayers", "6"])
+        waitFor("s0-life").tap()
+        checkPopupFits()
+        el("focus-inc").tap()
+        el("focus-close").tap()
+        XCTAssertEqual(waitFor("s0-life").value as? String, "41")
+        // A long commander name in the title must not widen it.
+        el("s0-cmd-rail").tap()
+        let kynaios = waitFor("s0-cmd-4-value")
+        if !kynaios.isHittable { el("s0-cmd-3-value").press(forDuration: 0.05, thenDragTo: el("s0-menu")) }
+        kynaios.tap()
+        waitFor("focus-value")
+        checkPopupFits()
+    }
+
+    /// Every control of seat 0's value pop-up is inside the seat.
+    private func checkPopupFits() {
+        let left = el("s1-menu").frame.maxX, right = el("s5-life").frame.minX
+        for id in ["focus-close", "focus-dec", "focus-inc", "focus-dec5", "focus-inc5"] {
+            let e = waitFor(id)
+            XCTAssertTrue(e.isHittable, "\(id) is cut off")
+            XCTAssertGreaterThan(e.frame.minX, left, "\(id) runs off the seat")
+            XCTAssertLessThan(e.frame.maxX, right, "\(id) runs off the seat")
+            XCTAssertLessThan(e.frame.maxY, app.frame.maxY, "\(id) runs off the screen")
+        }
+    }
+
 
     func testTwoHeadedGiantBoard() {
         launch(["-demo2hg"])

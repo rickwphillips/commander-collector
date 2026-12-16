@@ -149,6 +149,19 @@ extension EnvironmentValues {
 /// their rotation but open with the drawers closed and the life buttons
 /// beside the number, the centre strip collapses to one row, and the
 /// centre's panels present as sheets.
+private struct NarrowSeatKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// iPad, five or six players: the seat shares its long edge, so a drawer
+    /// is too narrow for a counter's name beside its stepper.
+    var narrowSeat: Bool {
+        get { self[NarrowSeatKey.self] }
+        set { self[NarrowSeatKey.self] = newValue }
+    }
+}
+
 private struct CompactTableKey: EnvironmentKey {
     static let defaultValue = false
 }

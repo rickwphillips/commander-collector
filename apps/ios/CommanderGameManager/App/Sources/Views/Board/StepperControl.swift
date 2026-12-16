@@ -209,34 +209,42 @@ struct FocusModal: View {
             Color.black.opacity(0.6).onTapGesture(perform: onClose)
             VStack(spacing: compact ? 4 : 10) {
                 HStack {
-                    Text(title).font(.system(size: 15, weight: .bold))
-                    Spacer()
-                    Button(action: onClose) { Image(systemName: "xmark").font(.footnote.bold()) }.foregroundStyle(.secondary).accessibilityIdentifier("focus-close")
+                    Text(title).font(.system(size: compact ? 13 : 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).truncationMode(.tail)
+                    Spacer(minLength: 4)
+                    Button(action: onClose) { Image(systemName: "xmark").font(.footnote.bold()).padding(.horizontal, 8).padding(.vertical, 2).contentShape(Rectangle()) }.foregroundStyle(.secondary).accessibilityIdentifier("focus-close")
                 }
-                HStack(spacing: 14) {
+                HStack(spacing: gap) {
                     bigButton("minus", disabled: disableDec) { SoundService.shared.playClick(); onChange(-1) }.accessibilityIdentifier("focus-dec")
                     Text(valueText ?? "\(value)")
                         .font(.system(size: compact ? 44 : 64, weight: .black).monospacedDigit())
                         .foregroundStyle(color)
-                        .frame(minWidth: 90)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(minWidth: numberWidth, maxWidth: compact ? 90 : nil)
                         .contentTransition(.numericText(value: Double(value)))
                         .animation(.snappy, value: value)
                         .accessibilityIdentifier("focus-value")
                     bigButton("plus", disabled: false) { SoundService.shared.playClick(); onChange(1) }.accessibilityIdentifier("focus-inc")
                 }
-                HStack(spacing: 14) {
-                    Button("−5") { SoundService.shared.playClick(); onChange(-5) }.disabled(disableDec).frame(width: 56, height: 36).accessibilityIdentifier("focus-dec5")
-                    Text("±5").font(.caption).foregroundStyle(.secondary).frame(minWidth: 90)
-                    Button("+5") { SoundService.shared.playClick(); onChange(5) }.frame(width: 56, height: 36).accessibilityIdentifier("focus-inc5")
+                HStack(spacing: gap) {
+                    Button("−5") { SoundService.shared.playClick(); onChange(-5) }.disabled(disableDec).frame(width: 56, height: fiveHeight).accessibilityIdentifier("focus-dec5")
+                    Text("±5").font(.caption).foregroundStyle(.secondary).frame(minWidth: numberWidth)
+                    Button("+5") { SoundService.shared.playClick(); onChange(5) }.frame(width: 56, height: fiveHeight).accessibilityIdentifier("focus-inc5")
                 }
                 .font(.footnote.bold())
             }
             .padding(compact ? 8 : 16)
-            .frame(minWidth: 220)
+            // Capped on a phone: a long commander name shortens, it never widens this.
+            .frame(minWidth: compact ? nil : 220, maxWidth: compact ? 214 : nil)
             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.menuBackground(scheme)).shadow(radius: 16))
-            .padding(12)
+            .padding(compact ? 3 : 12)
         }
     }
+
+    // A phone's shared-edge seat is about 222 x 141 pt, and all of this has to
+    // fit inside it.
+    private var gap: CGFloat { compact ? 8 : 14 }
+    private var numberWidth: CGFloat { compact ? 64 : 90 }
+    private var fiveHeight: CGFloat { compact ? 30 : 36 }
 
     private func bigButton(_ symbol: String, disabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

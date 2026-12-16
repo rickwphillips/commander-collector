@@ -18,6 +18,7 @@ struct SeatPanel: View {
     /// The seat shares a long edge at five or six players: about half the
     /// usual width.
     var narrow = false
+    @Environment(\.displayScale) private var displayScale
     /// Five and six players: both drawers start closed on every seat, leaving
     /// the life total; a rail tap opens one.
     var drawersStartClosed = false
@@ -147,7 +148,7 @@ struct SeatPanel: View {
     // MARK: Header
 
     private func header(_ sz: Sizes) -> some View {
-        ZStack {
+        HeaderLayout {
             HStack(spacing: 6) {
                 CommanderArt(name: player.commander.name, height: sz.art, revealDelay: backdropDelay.map { $0 + CommanderBackdrop.fadeSeconds })
                     .onTapGesture { overlay = .preview(name: player.commander.name) }
@@ -163,7 +164,19 @@ struct SeatPanel: View {
                     PassTurnButton(title: "PASS", fontSize: sz.pass * 1.4,
                                    onNext: { session.dispatch(.passTurn) }, onPrev: { session.previousTurnFromSeat() })
                 }
-                Spacer()
+            }
+            // Cut off with an ellipsis when long; the gear menu's Names panel
+            // has them in full.
+            VStack(spacing: 0) {
+                Text(player.playerName).font(.system(size: sz.name, weight: .bold)).lineLimit(1)
+                Text("\(player.deckName) · \(player.commander.name)\(player.partner.map { " / \($0.name)" } ?? "")")
+                    .font(.system(size: sz.deck)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .truncationMode(.tail)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("s\(idx)-title")
+            .allowsHitTesting(false)
+            HStack(spacing: 6) {
                 statusIcons(sz)
                 if remoteConnected && !session.isRemote {
                     Image(systemName: "iphone").font(.system(size: sz.icon * 0.7)).foregroundStyle(.green).symbolEffect(.pulse)
@@ -177,13 +190,6 @@ struct SeatPanel: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("s\(idx)-menu")
             }
-            VStack(spacing: 0) {
-                Text(player.playerName).font(.system(size: sz.name, weight: .bold)).lineLimit(1)
-                Text("\(player.deckName) · \(player.commander.name)\(player.partner.map { " / \($0.name)" } ?? "")")
-                    .font(.system(size: sz.deck)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            .frame(maxWidth: 0.55 * UIScreen.main.bounds.width)
-            .allowsHitTesting(false)
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(headerBackground)
@@ -210,8 +216,10 @@ struct SeatPanel: View {
 
     private func statusIcons(_ sz: Sizes) -> some View {
         HStack(spacing: 8) {
-            let anyMonarch = state.players.contains(where: \.isMonarch)
-            let anyInitiative = state.players.contains(where: \.hasInitiative)
+            // A shared-edge seat keeps its header for the names: a status
+            // someone else holds is claimed from the + menu instead.
+            let anyMonarch = !narrow && state.players.contains(where: \.isMonarch)
+            let anyInitiative = !narrow && state.players.contains(where: \.hasInitiative)
             if player.isMonarch || anyMonarch {
                 statusIcon(active: player.isMonarch, size: sz.icon, rules: ("Monarch", RulesText.monarch), toggle: .toggleMonarch(playerIdx: idx)) {
                     ShimmerCrown(size: sz.icon, active: player.isMonarch)
@@ -273,17 +281,35 @@ struct SeatPanel: View {
             // offset is resampled and everything in it goes soft.
             let share = ((geo.size.width - CGFloat(2 - open) * rail) / CGFloat(open + 1)).rounded(.down)
             HStack(spacing: 0) {
-                CommanderDamageColumn(session: session, targetIdx: idx, open: drawerBinding(.commanderDamage, inPlace: Binding(get: { self.cmdDmgOpen }, set: { cmdDmgChoice = $0; SoundService.shared.playDrawerSlide(opening: $0) })), overlay: $overlay, glass: glassActive, threat: threat, sizes: sz)
+                CommanderDamageColumn(session: session, targetIdx: idx, open: drawerBinding(.commanderDamage, inPlace: Binding(get: { self.cmdDmgOpen }, set: { setDrawer(.commanderDamage, open: $0) })), overlay: $overlay, glass: glassActive, threat: threat, sizes: sz)
                     .frame(width: cmdDmgOpen ? share : rail).clipped()
                 Divider()
-                lifeColumn(sz, width: open == 2 ? share : geo.size.width - CGFloat(2 - open) * rail - CGFloat(open) * share)
+                // An exact width (less the two hairline dividers): a life row
+                // that outgrew it would push the right rail off the seat.
+                let life = max(0, geo.size.width - CGFloat(2 - open) * rail - CGFloat(open) * share - 2 / displayScale)
+                lifeColumn(sz, width: life).frame(width: life).clipped()
                 Divider()
-                CountersColumn(session: session, idx: idx, open: drawerBinding(.counters, inPlace: Binding(get: { self.countersOpen }, set: { countersChoice = $0; SoundService.shared.playDrawerSlide(opening: $0) })), overlay: $overlay, glass: glassActive, poisonLethal: poisonLethal, sizes: sz)
+                CountersColumn(session: session, idx: idx, open: drawerBinding(.counters, inPlace: Binding(get: { self.countersOpen }, set: { setDrawer(.counters, open: $0) })), overlay: $overlay, glass: glassActive, poisonLethal: poisonLethal, sizes: sz)
                     .frame(width: countersOpen ? share : rail).clipped()
             }
             .animation(.easeInOut(duration: 0.2), value: cmdDmgOpen)
             .animation(.easeInOut(duration: 0.2), value: countersOpen)
+            .environment(\.narrowSeat, narrow && !compact)
         }
+    }
+
+    /// Opens or closes an in-place drawer. A narrow seat has room for one at a
+    /// time, so opening either closes the other.
+    private func setDrawer(_ drawer: SeatDrawer, open: Bool) {
+        switch drawer {
+        case .commanderDamage:
+            cmdDmgChoice = open
+            if narrow && open { countersChoice = false }
+        case .counters:
+            countersChoice = open
+            if narrow && open { cmdDmgChoice = false }
+        }
+        SoundService.shared.playDrawerSlide(opening: open)
     }
 
     /// The drawer a closing overlay was opened from, if any.
@@ -310,8 +336,12 @@ struct SeatPanel: View {
         // A phone seat is short, and with a drawer open its life row is narrow:
         // the number must fit beside its buttons as well as under the header.
         let digits = CGFloat(max(2, String(player.life).count))
-        let fitsWidth = (width - 2 * buttonW - 28) / (digits * 0.62)
-        let fontSize = compact ? max(28, min(grown, sz.panelHeight * 0.42, fitsWidth)) : grown
+        let fitsWidth = (width - 2 * buttonW - 28) / (digits * 0.7)
+        // iPad: the number stacks over its buttons, and both must clear the
+        // header (about 54 pt) or a thin side seat cuts the buttons off.
+        let fitsStack = (sz.panelHeight - 54 - 10 - 50 - 16) / 1.2
+        let fitsColumn = (width - 16) / (digits * 0.7)
+        let fontSize = compact ? max(24, min(grown, sz.panelHeight * 0.42, fitsWidth)) : max(34, min(grown, fitsStack, fitsColumn))
         let lost = Theme.lostRatio(player.life, startingLife: state.startingLife)
         let lifeButton = StepperSize(buttonFont: sz.lifeBtn, buttonWidth: buttonW, buttonHeight: compact ? 48 : 50)
         let dec = StepButton(symbol: "minus", size: lifeButton, id: "s\(idx)-life-dec") { session.dispatch(.lifeChange(playerIdx: idx, delta: $0 ? -5 : -1)) }
@@ -522,6 +552,29 @@ struct SeatPanel: View {
             stepper = StepperSize(buttonFont: 20 * k, valueFont: 20 * k, buttonWidth: 30 * k, buttonHeight: 32 * k, valueWidth: 26 * k, labelFont: 11 * k)
             damageStepper = StepperSize(buttonFont: 24 * k, valueFont: 22 * k, buttonWidth: 40 * k, buttonHeight: 38 * k, valueWidth: 30 * k, labelFont: 11 * k)
         }
+    }
+}
+
+/// A seat's header: controls at each end and the names between them. The names
+/// sit in the middle of the seat while they fit there, slide into the free gap
+/// when one end is longer, and are cut short only when the gap is too small.
+struct HeaderLayout: Layout {
+    var gap: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        return CGSize(width: proposal.width ?? ideal.map(\.width).reduce(2 * gap, +), height: ideal.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let lead = subviews[0].sizeThatFits(.unspecified), trail = subviews[2].sizeThatFits(.unspecified)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(lead))
+        subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: ProposedViewSize(trail))
+        let from = bounds.minX + lead.width + gap, to = bounds.maxX - trail.width - gap
+        let width = min(subviews[1].sizeThatFits(.unspecified).width, max(0, to - from))
+        let x = max(from, min(bounds.midX - width / 2, to - width)).rounded()
+        subviews[1].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: width.rounded(.up), height: bounds.height))
     }
 }
 

@@ -22,38 +22,67 @@ struct StateMenuOverlay: View {
         ZStack {
             Theme.overlayBackground(scheme).onTapGesture { overlay = nil }
             VStack(spacing: 8) {
-                VStack(spacing: 0) {
-                    statusRow("Monarch", color: Theme.gold, active: p.isMonarch, rules: RulesText.monarch, glyph: AnyView(Image(systemName: "crown.fill").foregroundStyle(p.isMonarch ? Theme.gold : .secondary))) {
-                        session.dispatch(.toggleMonarch(playerIdx: idx))
-                    }
-                    Divider()
-                    statusRow("Initiative", color: Theme.initiativeBlue, active: p.hasInitiative, rules: RulesText.initiative, glyph: AnyView(InitiativeGlyph().frame(width: 18, height: 18).foregroundStyle(p.hasInitiative ? Theme.initiativeBlue : .secondary))) {
-                        session.dispatch(.toggleInitiative(playerIdx: idx))
-                    }
-                    Divider()
-                    statusRow("City's Blessing", color: Theme.cityPurple, active: p.hasCitysBlessing, rules: RulesText.citysBlessing, glyph: AnyView(CityGlyph(active: p.hasCitysBlessing).frame(width: 18, height: 18))) {
-                        session.dispatch(.toggleCitysBlessing(playerIdx: idx))
-                    }
-                    Divider()
-                    statusRow("Enduring Story", color: Theme.storyAmber, active: p.enduringStory, rules: RulesText.enduringStory, glyph: AnyView(StoryGlyph(active: p.enduringStory).frame(width: 18, height: 18))) {
-                        session.dispatch(.toggleEnduringStory(playerIdx: idx))
-                    }
-                    Divider()
-                    concedeRow
-                    if !session.isRemote {
-                        Divider()
-                        HStack(spacing: 10) { Image(systemName: "qrcode"); Text("Pair a phone").font(.system(size: 13)) }
-                            .foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, rowPad).frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .onTapGesture { overlay = .qr }
+                // Taller than a small seat: the rows scroll, and stay put when
+                // they fit.
+                ViewThatFits(in: .vertical) {
+                    rows
+                    ScrollViewReader { proxy in
+                        ScrollView(.vertical) { rows }
+                            .scrollIndicators(.visible)
+                            .scrollIndicatorsFlash(onAppear: true)
+                            .onChange(of: confirming) { _, on in if on { withAnimation { proxy.scrollTo("concede", anchor: .center) } } }
                     }
                 }
                 .frame(maxWidth: 240)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Theme.menuBackground(scheme)))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.12)))
                 if !compact { Text("tap outside to close").font(.caption2).foregroundStyle(.tertiary) }
             }
             .padding(compact ? 4 : 12)
+            // A phone seat has no "outside" to tap: the menu fills it, so it
+            // gets its own close button in a gutter beside the rows.
+            .padding(.trailing, compact ? 32 : 0)
+            if compact {
+                Button { overlay = nil } label: {
+                    Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.secondary)
+                        .frame(width: 36, height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("s\(idx)-menu-close")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
+        }
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            statusRow("Monarch", color: Theme.gold, active: p.isMonarch, rules: RulesText.monarch, glyph: AnyView(Image(systemName: "crown.fill").foregroundStyle(p.isMonarch ? Theme.gold : .secondary))) {
+                session.dispatch(.toggleMonarch(playerIdx: idx))
+            }
+            Divider()
+            statusRow("Initiative", color: Theme.initiativeBlue, active: p.hasInitiative, rules: RulesText.initiative, glyph: AnyView(InitiativeGlyph().frame(width: 18, height: 18).foregroundStyle(p.hasInitiative ? Theme.initiativeBlue : .secondary))) {
+                session.dispatch(.toggleInitiative(playerIdx: idx))
+            }
+            Divider()
+            statusRow("City's Blessing", color: Theme.cityPurple, active: p.hasCitysBlessing, rules: RulesText.citysBlessing, glyph: AnyView(CityGlyph(active: p.hasCitysBlessing).frame(width: 18, height: 18))) {
+                session.dispatch(.toggleCitysBlessing(playerIdx: idx))
+            }
+            Divider()
+            statusRow("Enduring Story", color: Theme.storyAmber, active: p.enduringStory, rules: RulesText.enduringStory, glyph: AnyView(StoryGlyph(active: p.enduringStory).frame(width: 18, height: 18))) {
+                session.dispatch(.toggleEnduringStory(playerIdx: idx))
+            }
+            Divider()
+            concedeRow.id("concede")
+            if !session.isRemote {
+                Divider()
+                HStack(spacing: 10) { Image(systemName: "qrcode"); Text("Pair a phone").font(.system(size: 13)) }
+                    .foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, rowPad).frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("menu-PairPhone")
+                .onTapGesture { overlay = .qr }
+            }
         }
     }
 
@@ -61,8 +90,8 @@ struct StateMenuOverlay: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 glyph.frame(width: 18)
-                Text(label).font(.system(size: 13, weight: active ? .bold : .regular)).foregroundStyle(active ? color : .secondary)
-                Spacer()
+                Text(label).font(.system(size: 13, weight: active ? .bold : .regular)).foregroundStyle(active ? color : .secondary).lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 4)
                 Button { rulesOpen = rulesOpen == label ? nil : label } label: {
                     Image(systemName: "info.circle").font(.system(size: 14)).foregroundStyle(rulesOpen == label ? Color.accentColor : .secondary)
                 }
@@ -121,17 +150,26 @@ struct RulesTipOverlay: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.35).onTapGesture(perform: onClose)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.system(size: 14, weight: .bold))
-                Text(text).font(.system(size: 12)).foregroundStyle(.secondary)
-                Text("tap to close").font(.caption2).foregroundStyle(.tertiary)
+            // Long text scrolls on a seat too small for it.
+            ViewThatFits(in: .vertical) {
+                tip
+                ScrollView(.vertical) { tip }
             }
-            .padding(12)
             .frame(maxWidth: 260)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.menuBackground(scheme)).shadow(radius: 12))
             .onTapGesture(perform: onClose)
         }
         .transition(.opacity)
+    }
+
+    private var tip: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 14, weight: .bold))
+            Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("tap to close").font(.caption2).foregroundStyle(.tertiary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
