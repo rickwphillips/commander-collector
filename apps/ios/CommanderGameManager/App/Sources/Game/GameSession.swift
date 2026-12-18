@@ -200,9 +200,13 @@ final class GameSession {
         let event = LiveGameEvent(seat: seat, ts: GameReducer.nowMillis(), kind: kind)
         let prev = state
         state = GameReducer.applyEvent(prev, event)
-        // A checkin only refreshes the "phone connected" timestamp; keep it out
-        // of the replayable event list but still push the state to every phone.
-        if case .checkin = kind { persist(); return }
+        // A checkin only refreshes the "phone connected" timestamp, which only
+        // this table's own seats read. It is not a game event: keep it out of
+        // the replayable event list, and neither rewrite the saved game nor
+        // resend the state and log to every phone for it. Each phone sends one
+        // every few seconds, so that would be a full save and broadcast about
+        // once a second with nobody playing.
+        if case .checkin = kind { return }
         events.append(event)
         appendLog(GameLog.diff(prev, state, reverse: { if case .prevTurn = kind { true } else { false } }()))
         logTeamNameChanges(prev: prev, next: state)
