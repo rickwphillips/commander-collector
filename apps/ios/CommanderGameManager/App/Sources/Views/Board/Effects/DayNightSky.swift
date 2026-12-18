@@ -59,7 +59,7 @@ struct DayNightSky: View {
             RadialGradient(colors: [Color(hex: 0x1B2A6B).opacity(0.16), Color(hex: 0x05081F).opacity(0.28)], center: .center, startRadius: 0, endRadius: 700)
                 .opacity(phase == .night ? 1 : 0)
             // Rain dulls the light, and its clouds hide the stars.
-            StarField().opacity(phase == .night && !raining ? 1 : 0)
+            StarField(visible: phase == .night && !raining).opacity(phase == .night && !raining ? 1 : 0)
             if raining, let phase { CloudCover(phase: phase).id(phase).transition(.opacity) }
             Color(hex: 0x4A6078).opacity(raining ? 0.14 : 0)
             if raining { Rainfall().transition(.opacity) }
@@ -167,6 +167,9 @@ private struct StormCloud: View {
 /// Fixed stars scattered over the table, each on its own slow twinkle. With
 /// Motion off they hold still.
 private struct StarField: View {
+    /// The stars stay in the tree by day so they can fade in and out, but
+    /// they only twinkle (and only redraw) while they can be seen.
+    let visible: Bool
     @Environment(\.motionEnabled) private var motion
 
     private struct Star { let x: Double; let y: Double; let size: Double; let rate: Double; let offset: Double }
@@ -180,7 +183,7 @@ private struct StarField: View {
     }()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 15, paused: !motion)) { ctx in
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: !motion || !visible)) { ctx in
             Canvas { g, size in
                 let t = ctx.date.timeIntervalSinceReferenceDate
                 for s in Self.stars {
