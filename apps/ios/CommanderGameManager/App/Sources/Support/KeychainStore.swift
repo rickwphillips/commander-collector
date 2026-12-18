@@ -1,8 +1,10 @@
 import Foundation
 import Security
 
-/// Minimal generic-password Keychain access for the auth token. The token is
-/// the only secret the app holds; nothing else is ever written here.
+/// Minimal generic-password Keychain access for the app's two secrets: the
+/// auth token and the password it signs in again with (see `Session`).
+/// Nothing else is ever written here. Both stay on this device: they are
+/// left out of backups and are not carried to a new device.
 enum KeychainStore {
     private static let service = "com.rickwphillips.commander"
 
@@ -29,7 +31,7 @@ enum KeychainStore {
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
         if SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecItemNotFound {
             var add = query
