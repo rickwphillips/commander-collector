@@ -35,6 +35,19 @@ enum UploadService {
         }
     }
 
+    /// Puts back in the queue any game left as `uploading`. Called once at
+    /// launch, when no upload can be in flight: a row still marked that way
+    /// belongs to a run that was killed before the server answered, and
+    /// `flush` would otherwise never pick it up again. Sending it a second
+    /// time is safe, since the client game id makes the POST idempotent.
+    static func recoverInterrupted(in context: ModelContext) {
+        let games = (try? context.fetch(FetchDescriptor<OutboxGame>())) ?? []
+        let interrupted = games.filter { $0.status == .uploading }
+        guard !interrupted.isEmpty else { return }
+        for game in interrupted { game.status = .pending }
+        try? context.save()
+    }
+
     static func backoff(_ attempts: Int) -> TimeInterval {
         min(3600, 30 * pow(2, Double(max(0, attempts - 1))))
     }
