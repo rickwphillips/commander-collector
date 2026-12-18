@@ -84,11 +84,20 @@ public extension Client {
     static func commander(server: URL = CommanderServer.production,
                           token: @escaping BearerAuthMiddleware.TokenProvider,
                           reauthorize: ReauthMiddleware.Reauthorizer? = nil) -> Client {
-        var middlewares: [any ClientMiddleware] = [BrowserHeadersMiddleware()]
-        // Outermost first: the bearer header is set before re-auth sees the
-        // request, and re-auth overrides it on the retry.
+        Client(serverURL: server, transport: URLSessionTransport(),
+               middlewares: commanderMiddlewares(token: token, reauthorize: reauthorize))
+    }
+
+    /// The middleware chain for `commander`, outermost first (the runtime runs
+    /// the first one first and the last one next to the transport). Bearer
+    /// must sit outside re-auth: it sets the header from the token the client
+    /// was built with, and re-auth then replaces that header on its retry. The
+    /// other way round, bearer would run again inside the retry and put the
+    /// expired token back.
+    static func commanderMiddlewares(token: @escaping BearerAuthMiddleware.TokenProvider,
+                                     reauthorize: ReauthMiddleware.Reauthorizer?) -> [any ClientMiddleware] {
+        var middlewares: [any ClientMiddleware] = [BrowserHeadersMiddleware(), BearerAuthMiddleware(token: token)]
         if let reauthorize { middlewares.append(ReauthMiddleware(reauthorize: reauthorize)) }
-        middlewares.append(BearerAuthMiddleware(token: token))
-        return Client(serverURL: server, transport: URLSessionTransport(), middlewares: middlewares)
+        return middlewares
     }
 }

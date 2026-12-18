@@ -49,6 +49,33 @@ final class ReauthMiddlewareTests: XCTestCase {
         XCTAssertEqual(seen.count, 2)
     }
 
+    /// The whole chain `Client.commander` installs, run the way the runtime
+    /// runs it (first middleware outermost), with a token provider that still
+    /// holds the expired token: the retry must reach the server with the new one.
+    func testClientChainRetriesWithNewTokenNotTheStaleOne() async throws {
+        let box = Box()
+        let chain = Client.commanderMiddlewares(token: { "old" }, reauthorize: { await box.bumpReauth(); return "new" })
+        var next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?) = { req, body, _ in
+            let text = try await String(collecting: body ?? HTTPBody(""), upTo: 1024)
+            let idx = await box.record(Seen(auth: req.headerFields[.authorization], body: text))
+            return (HTTPResponse(status: idx == 0 ? .unauthorized : .ok), nil)
+        }
+        for middleware in chain.reversed() {
+            let inner = next
+            next = { req, body, url in
+                try await middleware.intercept(req, body: body, baseURL: url, operationID: "op", next: inner)
+            }
+        }
+        let request = HTTPRequest(method: .post, scheme: "https", authority: "x", path: "/games.php")
+        let (resp, _) = try await next(request, HTTPBody("payload"), URL(string: "https://x")!)
+        let seen = await box.seen
+        let reauths = await box.reauths
+        XCTAssertEqual(resp.status, .ok)
+        XCTAssertEqual(reauths, 1)
+        XCTAssertEqual(seen.map(\.auth), ["Bearer old", "Bearer new"])
+        XCTAssertEqual(seen.map(\.body), ["payload", "payload"])
+    }
+
     private actor Box {
         var seen: [Seen] = []
         var reauths = 0
