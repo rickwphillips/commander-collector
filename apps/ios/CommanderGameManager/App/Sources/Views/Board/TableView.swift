@@ -307,7 +307,7 @@ struct TableView: View {
                 }
             }
         } else {
-            TeamPanel(session: session, teamNumber: team, elapsedSeconds: elapsed, turnIndicatorOn: turnIndicatorOn,
+            TeamPanel(session: session, teamNumber: team, elapsedSeconds: turnClock(elapsed, team: team), turnIndicatorOn: turnIndicatorOn,
                       backdropDelays: teamBackdropDelays(team), backdropFlash: session.firstPlayerChosenThisSession)
         }
     }
@@ -320,6 +320,23 @@ struct TableView: View {
         return [lead * Self.revealStep, (lead + 1) * Self.revealStep]
     }
 
+    /// The turn clock as one seat sees it. The table ticks once a second, but
+    /// only the seat whose turn it is shows the time: every other seat is
+    /// handed a constant, so the tick does not re-evaluate it.
+    private func turnClock(_ elapsed: Int, seat i: Int) -> Int {
+        let state = session.state
+        guard state.firstPlayerIdx != nil, state.players.indices.contains(state.currentPlayerIdx) else { return 0 }
+        if state.isTwoHeadedGiant { return turnClock(elapsed, team: state.players[i].teamNumber) }
+        return state.currentPlayerIdx == i ? elapsed : 0
+    }
+
+    /// The same for a Two-Headed Giant team panel.
+    private func turnClock(_ elapsed: Int, team: Int?) -> Int {
+        let state = session.state
+        guard state.firstPlayerIdx != nil, state.players.indices.contains(state.currentPlayerIdx) else { return 0 }
+        return state.players[state.currentPlayerIdx].teamNumber == team ? elapsed : 0
+    }
+
     /// A seat sharing a long edge with another: each takes half of it.
     private func pairedPanel(_ i: Int, elapsed: Int, narrow: Bool = false) -> some View {
         panel(i, elapsed: elapsed, narrow: narrow, drawersClosed: session.state.players.count >= 5).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -330,7 +347,7 @@ struct TableView: View {
         if session.isSeating {
             seatingCard(i)
         } else {
-            SeatPanel(session: session, idx: i, elapsedSeconds: elapsed, backdropDelay: backdropDelay(i),
+            SeatPanel(session: session, idx: i, elapsedSeconds: turnClock(elapsed, seat: i), backdropDelay: backdropDelay(i),
                       backdropFlash: session.firstPlayerChosenThisSession, turnIndicatorOn: turnIndicatorOn, narrow: narrow, drawersStartClosed: drawersClosed)
         }
     }

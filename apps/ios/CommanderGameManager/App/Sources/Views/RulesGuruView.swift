@@ -28,9 +28,13 @@ final class RulesGuruChat {
             let config = WKWebViewConfiguration()
             if let token, token != "demo" {
                 // The rules guru reads its bearer token from localStorage, as
-                // the web app sets it after login. Same origin as our API.
-                let escaped = token.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
-                config.userContentController.addUserScript(WKUserScript(source: "try { localStorage.setItem('auth_token', '\(escaped)'); } catch (e) {}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                // the web app sets it after login. Same origin as our API. A
+                // user script runs on every page this view loads, so it checks
+                // the origin itself: a link that leads off the site must not
+                // hand that site the token.
+                func quoted(_ s: String) -> String { s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'") }
+                let origin = "\((url.scheme ?? "https").lowercased())://\((url.host ?? "").lowercased())\(url.port.map { ":\($0)" } ?? "")"
+                config.userContentController.addUserScript(WKUserScript(source: "try { if (location.origin === '\(quoted(origin))') { localStorage.setItem('auth_token', '\(quoted(token))'); } } catch (e) {}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
             }
             // The page talks to its host with window.parent.postMessage; here
             // the page is the main frame, so its own window hears it.

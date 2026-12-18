@@ -33,6 +33,7 @@ struct CommanderGameManagerApp: App {
             let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: DemoMode.usesFakeAccount)
             let container = try ModelContainer(for: schema, configurations: [config])
             DemoMode.seed(container.mainContext)
+            UploadService.recoverInterrupted(in: container.mainContext)
             if DemoMode.wantsBoard { ActiveGameStore.save(DemoMode.board(from: container.mainContext)) }
             return container
         } catch {

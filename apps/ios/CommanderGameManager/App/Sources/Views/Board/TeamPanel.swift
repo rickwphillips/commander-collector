@@ -44,7 +44,22 @@ struct TeamPanel: View {
     private var conceded: Bool { members.contains { state.players[$0].isConceded } }
     private var isActive: Bool { state.firstPlayerIdx != nil && state.players[state.currentPlayerIdx].teamNumber == teamNumber }
     private var teamColor: Color { teamNumber == 1 ? .accentColor : .purple }
-    private var poisonProgress: Double { min(Double(poison) / 15, 1) }
+    /// A team dies at 15 poison, not 10: the limit the reducer applies.
+    private var poisonLethal: Int { GameReducer.twoHeadedGiantPoisonThreshold }
+    private var poisonProgress: Double { min(Double(poison) / Double(poisonLethal), 1) }
+    private var isPoisoned: Bool { poison >= poisonLethal }
+    /// One commander has dealt the team lethal damage: counted over both
+    /// heads, as the reducer counts it.
+    private var isCmdDmgHigh: Bool {
+        let sources = Set(members.flatMap { Array((state.commanderDamage[$0] ?? [:]).keys) })
+        return sources.contains { source in
+            let own = members.reduce(0) { $0 + state.commanderDamage[$1, source].fromCommander }
+            let partner = members.reduce(0) { $0 + state.commanderDamage[$1, source].fromPartner }
+            return own >= 21 || partner >= 21
+        }
+    }
+    /// The team is at lethal: the same red border a seat gets.
+    private var isWarning: Bool { life <= 0 || isPoisoned || isCmdDmgHigh }
     private var lifeColor: Color? { Theme.lifeColor(life, startingLife: state.startingLife) }
     private var threat: ThreatSource? { ThreatSource.compute(targetIdx: primary, state: state, tiebreakSource: session.lastCmdDmgSource[primary]) }
     /// Opposing players' enduring stories, shown as parchments on this panel.
@@ -91,7 +106,7 @@ struct TeamPanel: View {
                     .padding(compact ? 4 : 10)
                 }
                 .shadow(color: Theme.energyCyan.opacity(min(Double(teamEnergy) / 8, 1) * 0.9), radius: 4 + min(Double(teamEnergy) / 8, 1) * 14)
-                if eliminated { EliminatedOverlay(conceded: conceded, poisoned: poison >= 15) }
+                if eliminated { EliminatedOverlay(conceded: conceded, poisoned: isPoisoned) }
                 if overlay == .concedeConfirm {
                     Theme.gold.opacity(0.12).allowsHitTesting(false)
                     Text("CONCEDE?").font(.system(size: 22, weight: .black)).kerning(2).foregroundStyle(Theme.gold).rotationEffect(.degrees(-10)).allowsHitTesting(false)
@@ -109,7 +124,10 @@ struct TeamPanel: View {
             guard new < old else { return }
             damageFlash = old - new
             flashTrigger += 1
-            Task { try? await Task.sleep(for: .seconds(1)); damageFlash = 0 }
+            // A second hit inside the second starts its own flash: only the
+            // newest hit's timer may clear it.
+            let hit = flashTrigger
+            Task { try? await Task.sleep(for: .seconds(1)); if flashTrigger == hit { damageFlash = 0 } }
         }
         .onChange(of: members.contains { state.players[$0].hasCitysBlessing }, initial: true) { _, has in
             if has {
@@ -164,7 +182,7 @@ struct TeamPanel: View {
                         .background(Capsule().fill(Color.black.opacity(0.55)))
                 }
                 if remoteConnected && !session.isRemote {
-                    Image(systemName: "iphone").font(.system(size: 12)).foregroundStyle(.green).symbolEffect(.pulse)
+                    RemoteConnectedIcon(lastCheckin: state.remoteCheckins?[state.players[primary].position.rawValue], size: 12)
                 }
                 Button { withAnimation(.easeOut(duration: 0.15)) { overlay = overlay == .stateMenu ? nil : .stateMenu } } label: {
                     Image(systemName: "gearshape").font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 28, height: 28).contentShape(Rectangle())
@@ -252,11 +270,11 @@ struct TeamPanel: View {
             HStack(alignment: .center, spacing: 10) {
                 TeamNameText.name(Teams.other(teamNumber), teamNames: state.teamNames, size: sz.name, uppercase: true)
                     .kerning(0.5).foregroundStyle(teamNumber == 1 ? .purple : .accentColor).lineLimit(1)
-                LifeNumber(value: opp.life, fontSize: sz.life * 0.42, color: Theme.lifeColor(opp.life, startingLife: state.startingLife), damageFlash: 0, energy: oppEnergy, poison: opp.poison, poisonLethal: 15)
+                LifeNumber(value: opp.life, fontSize: sz.life * 0.42, color: Theme.lifeColor(opp.life, startingLife: state.startingLife), damageFlash: 0, energy: oppEnergy, poison: opp.poison, poisonLethal: poisonLethal)
                 if opp.poison > 0 {
                     HStack(spacing: 3) {
-                        CounterGlyph(kind: .poison, size: sz.badge, poison: opp.poison, poisonDanger: 15)
-                        Text("\(opp.poison)/15").font(.system(size: sz.badge, weight: .heavy)).foregroundStyle(opp.poison >= 15 ? Theme.danger : Theme.poisonGreen)
+                        CounterGlyph(kind: .poison, size: sz.badge, poison: opp.poison, poisonDanger: poisonLethal)
+                        Text("\(opp.poison)/\(poisonLethal)").font(.system(size: sz.badge, weight: .heavy)).foregroundStyle(opp.poison >= poisonLethal ? Theme.danger : Theme.poisonGreen)
                     }
                 }
                 ForEach(opponents, id: \.self) { o in
@@ -312,11 +330,11 @@ struct TeamPanel: View {
     private func sharedLife(_ sz: SeatPanel.Sizes) -> some View {
         let lost = Theme.lostRatio(life, startingLife: state.startingLife)
         return VStack(spacing: 4) {
-            StepperControl(value: poison, color: poison >= 15 ? Color(hex: 0x2E7D32) : .primary, max: 15, glass: glassActive, size: sz.stepper,
+            StepperControl(value: poison, color: isPoisoned ? Color(hex: 0x2E7D32) : .primary, max: poisonLethal, glass: glassActive, size: sz.stepper,
                            valueBlur: CGFloat(pow(poisonProgress, 2.5) * 1.5), focus: .poison, overlay: $overlay,
                            onChange: { session.dispatch(.poisonChange(playerIdx: primary, delta: $0)) }) {
                 HStack(spacing: 4) {
-                    CounterGlyph(kind: .poison, size: sz.label, poison: poison, poisonDanger: 15)
+                    CounterGlyph(kind: .poison, size: sz.label, poison: poison, poisonDanger: poisonLethal)
                     Text("Poison").font(.system(size: sz.label)).foregroundStyle(.secondary)
                 }
             }
@@ -327,7 +345,7 @@ struct TeamPanel: View {
                 if let threat, threat.intensity > 0, settings.animationsEnabled { ThreatNames(name: threat.commanderName, intensity: threat.intensity, fingerprint: teamNumber) }
                 HStack(spacing: 20) {
                     StepButton(symbol: "minus", size: StepperSize(buttonFont: sz.lifeBtn, buttonWidth: 56, buttonHeight: 50)) { session.dispatch(.lifeChange(playerIdx: primary, delta: $0 ? -5 : -1)) }
-                    LifeNumber(value: life, fontSize: sz.life, color: lifeColor, damageFlash: damageFlash, energy: teamEnergy, poison: poison, poisonLethal: 15)
+                    LifeNumber(value: life, fontSize: sz.life, color: lifeColor, damageFlash: damageFlash, energy: teamEnergy, poison: poison, poisonLethal: poisonLethal)
                         .onTapGesture { overlay = .focus(.life) }
                         .overlay(alignment: .topLeading) {
                             MonarchCrown(isMonarch: members.contains { state.players[$0].isMonarch }, transferHint: session.monarchTransferRecent, size: sz.life * 0.5)
@@ -409,9 +427,12 @@ struct TeamPanel: View {
         glyph()
             .frame(width: size, height: size)
             .opacity(active ? 1 : redundant ? 0.25 : 0.6)
-            .contentShape(Rectangle())
-            .onTapGesture { overlay = .rules(title: rules.0, text: rules.1 + (redundant ? "\n\nYour team already has it." : "")) }
-            .onLongPressGesture(minimumDuration: 0.5) { if !redundant { session.dispatch(toggle) } }
+            .overlay {
+                // The glyph redraws every frame while it shimmers; the gestures
+                // live on this still layer so a hold is never interrupted.
+                HoldOrTap(onTap: { overlay = .rules(title: rules.0, text: rules.1 + (redundant ? "\n\nYour team already has it." : "")) },
+                          onHold: { if !redundant { session.dispatch(toggle) } })
+            }
     }
 
     // MARK: Border and overlays
@@ -422,7 +443,10 @@ struct TeamPanel: View {
             shape.strokeBorder(Theme.gold, lineWidth: 3).shadow(color: Theme.gold.opacity(0.6), radius: 12)
         } else if isActive && turnIndicatorOn && !settings.highlightMode {
             if timer.isExpired { BlinkingStroke(shape: shape) }
-            else { shape.strokeBorder(timer.color, lineWidth: 3).shadow(color: timer.color.opacity(0.53), radius: 8) }
+            // A phone panel sits close to the screen edge: a tighter glow stays on screen.
+            else { shape.strokeBorder(timer.color, lineWidth: 3).shadow(color: timer.color.opacity(0.53), radius: compact ? 4 : 8) }
+        } else if isWarning {
+            shape.strokeBorder(Theme.danger, lineWidth: 2)
         } else {
             shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
         }
@@ -509,7 +533,7 @@ struct TeamPanel: View {
         case .life:
             FocusModal(title: "Shared Life", value: life, color: lifeColor ?? .accentColor, onChange: { session.dispatch(.lifeChange(playerIdx: primary, delta: $0)) }, onClose: close)
         case .poison:
-            FocusModal(title: "Poison", value: poison, color: poison >= 15 ? Theme.danger : poison > 0 ? Theme.poisonGreen : .primary, onChange: { session.dispatch(.poisonChange(playerIdx: primary, delta: $0)) }, onClose: close)
+            FocusModal(title: "Poison", value: poison, color: isPoisoned ? Theme.danger : poison > 0 ? Theme.poisonGreen : .primary, onChange: { session.dispatch(.poisonChange(playerIdx: primary, delta: $0)) }, onClose: close)
         case .memberEnergy(let m):
             FocusModal(title: "\(state.headName(m)): Energy", value: state.players[m].energy, color: Theme.energyCyan, onChange: { session.dispatch(.energyChange(playerIdx: m, delta: $0)) }, onClose: close)
         case .memberExperience(let m):
