@@ -114,7 +114,10 @@ struct SeatPanel: View {
             guard new < old else { return }
             damageFlash = old - new
             flashTrigger += 1
-            Task { try? await Task.sleep(for: .seconds(1)); if flashTrigger >= 0 { damageFlash = 0 } }
+            // A second hit inside the second starts its own flash: only the
+            // newest hit's timer may clear it.
+            let hit = flashTrigger
+            Task { try? await Task.sleep(for: .seconds(1)); if flashTrigger == hit { damageFlash = 0 } }
         }
         .onChange(of: player.hasCitysBlessing, initial: true) { _, has in
             if has {
