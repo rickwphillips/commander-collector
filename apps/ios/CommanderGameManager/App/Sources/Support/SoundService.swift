@@ -220,7 +220,7 @@ final class SoundService {
 
     private func startLoop(_ name: String, volume: Float) {
         if let p = loops[name] { p.volume = volume; if !p.isPlaying { p.play() }; return }
-        guard let url = Bundle.main.url(forResource: name, withExtension: "mp3"), let p = try? AVAudioPlayer(contentsOf: url) else { return }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "mp3") ?? Bundle.main.url(forResource: name, withExtension: "m4a"), let p = try? AVAudioPlayer(contentsOf: url) else { return }
         p.numberOfLoops = -1
         p.volume = volume
         p.play()
@@ -232,6 +232,22 @@ final class SoundService {
     private static let ambienceVolume: Float = 0.35
     private static let ambienceFade = 1.5
     private var ambience: String?
+    private var ambienceRaining = false
+    private static let rain = "rain"
+    private static let rainVolume: Float = 0.4
+    /// Thunder for a lightning strike. The table times the flash to the cracks
+    /// in the clip (`LightningStrike`). `thunder-1` is cut from "Rain, Long
+    /// Thunder" (opengameart.org/content/rain-long-thunder, CC0); the other two
+    /// are from the Yellowstone sound library's "Thunder", a National Park
+    /// Service recording in the public domain.
+    func playThunder(_ clip: String) {
+        guard ambienceRaining else { return }
+        play(clip, volume: 0.7)
+    }
+
+    private static let gusts = ["day_wind-1", "day_wind-2", "day_wind-3"]
+    /// Every one-shot that can be sounding when day or night ends.
+    private static let ambienceCalls = ["night_owl", "night_werewolf"] + gusts
 
     /// The table's background while it is day (birdsong) or night (crickets);
     /// nil for neither. One fades out as the other fades in. Both clips are
@@ -239,22 +255,41 @@ final class SoundService {
     /// loopable" (opengameart.org/content/crickets-ambient-noise-loopable) and
     /// `day_birds` is "Ambient Bird Sounds"
     /// (opengameart.org/content/ambient-bird-sounds), converted to mp3.
-    func setAmbience(_ name: String?) {
+    ///
+    /// A rainy day or night has rain falling throughout: by day it replaces
+    /// the birds, by night the crickets go on softly under it. Also CC0 from
+    /// OpenGameArt: `rain` is the third clip of "Rain - Loopable"
+    /// (opengameart.org/content/rain-loopable), an m4a so that it loops without
+    /// a gap, and the `day_wind` gusts are cut from "Storm Arwen 2022"
+    /// (opengameart.org/content/storm-arwen-2022).
+    func setAmbience(_ name: String?, raining: Bool = false) {
         let name = enabled ? name : nil
-        guard name != ambience else { return }
-        if let old = ambience, let p = loops[old] {
+        let raining = raining && name != nil
+        guard name != ambience || raining != ambienceRaining else { return }
+        // Rain carries on across a change from a rainy day to a rainy night.
+        let ending = [ambience, ambienceRaining && !raining ? Self.rain : nil].compactMap { $0 }
+        for old in ending {
+            guard let p = loops[old] else { continue }
             loops[old] = nil
             p.setVolume(0, fadeDuration: Self.ambienceFade)
             Task { try? await Task.sleep(for: .seconds(Self.ambienceFade)); p.stop() }
         }
         dayTask?.cancel(); dayTask = nil
+        windTask?.cancel(); windTask = nil
         nightTask?.cancel(); nightTask = nil
-        ["night_owl", "night_werewolf"].forEach { players[$0]?.setVolume(0, fadeDuration: Self.ambienceFade) }
+        Self.ambienceCalls.forEach { players[$0]?.setVolume(0, fadeDuration: Self.ambienceFade) }
+        if name == Self.dayAmbience, ambience != name { wind = .roll() }
+        if !raining { LightningStrike.all.forEach { players[$0.clip]?.setVolume(0, fadeDuration: Self.ambienceFade) } }
         ambience = name
+        ambienceRaining = raining
         guard let name else { return }
-        if name == Self.dayAmbience { startDay(); return }
+        if raining, loops[Self.rain] == nil {
+            startLoop(Self.rain, volume: 0)
+            loops[Self.rain]?.setVolume(Self.rainVolume, fadeDuration: Self.ambienceFade)
+        }
+        if name == Self.dayAmbience { startDay(raining: raining); return }
         startLoop(name, volume: 0)
-        loops[name]?.setVolume(Self.ambienceVolume, fadeDuration: Self.ambienceFade)
+        loops[name]?.setVolume(Self.ambienceVolume * (raining ? 0.4 : 1), fadeDuration: Self.ambienceFade)
         startNightCalls()
     }
 
@@ -289,24 +324,17 @@ final class SoundService {
     private var dayTask: Task<Void, Never>?
 
     /// Day is mostly quiet: a short burst of birdsong every so often (a
-    /// random stretch of the clip, faded in and out) and, more rarely, a gust
-    /// of wind.
-    private func startDay() {
-        guard let url = Bundle.main.url(forResource: Self.dayAmbience, withExtension: "mp3"),
+    /// random stretch of the clip, faded in and out) with the day's wind. On
+    /// a rainy day there is only the wind.
+    private func startDay(raining: Bool) {
+        startWind()
+        guard !raining, let url = Bundle.main.url(forResource: Self.dayAmbience, withExtension: "mp3"),
               let birds = try? AVAudioPlayer(contentsOf: url) else { return }
         loops[Self.dayAmbience] = birds
         dayTask = Task { @MainActor in
-            var untilWind = Double.random(in: 8...20)
             while !Task.isCancelled {
-                let wait = Double.random(in: 6...16)
-                try? await Task.sleep(for: .seconds(wait))
+                try? await Task.sleep(for: .seconds(Double.random(in: 6...16)))
                 if Task.isCancelled { break }
-                untilWind -= wait
-                if untilWind <= 0 {
-                    playWindGust()
-                    untilWind = Double.random(in: 25...55)
-                    continue
-                }
                 let length = Double.random(in: 1.2...2.8)
                 birds.currentTime = Double.random(in: 0...max(0, birds.duration - length - 1))
                 birds.volume = 0
@@ -321,31 +349,47 @@ final class SoundService {
         }
     }
 
-    /// A gust of wind: low-passed noise that swells and dies over a few
-    /// seconds, its tone wandering a little so it does not sound like a tap.
-    private func playWindGust() {
-        guard enabled else { return }
-        let sampleRate = 44_100.0
-        let duration = Double.random(in: 3.5...6)
-        let frames = Int(sampleRate * duration)
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else { return }
-        buffer.frameLength = AVAudioFrameCount(frames)
-        let d = buffer.floatChannelData![0]
-        var lp: Float = 0, lp2: Float = 0
-        let wobble = Double.random(in: 0.25...0.6), phase = Double.random(in: 0...(2 * .pi))
-        for i in 0..<frames {
-            let u = Double(i) / Double(frames)
-            let t = Double(i) / sampleRate
-            let cutoff = Float(420 + 260 * sin(t * wobble * 2 * .pi + phase) + 300 * sin(u * .pi))
-            let a = min(1, cutoff / Float(sampleRate) * 2 * .pi)
-            let noise = Float.random(in: -1...1)
-            lp += a * (noise - lp)
-            lp2 += a * (lp - lp2)
-            let env = pow(sin(u * .pi), 1.5)
-            d[i] = lp2 * Float(env) * 0.9
+    /// How windy a day is: the quiet between spells of wind, and how many
+    /// gusts run into each other in one spell.
+    private struct Wind {
+        let lull: ClosedRange<Double>
+        let gusts: ClosedRange<Int>
+        static let calm = Wind(lull: 25...55, gusts: 1...1)
+        static let breezy = Wind(lull: 12...25, gusts: 1...2)
+        static let windy = Wind(lull: 5...11, gusts: 2...3)
+        /// Half the days are calm, and one in five is properly windy.
+        static func roll() -> Wind {
+            switch Double.random(in: 0..<1) {
+            case ..<0.5: calm
+            case ..<0.8: breezy
+            default: windy
+            }
         }
-        playBuffer(buffer, format: format, reverb: 0.4)
+    }
+    /// Rolled when a day begins; rain starting or stopping leaves it alone.
+    private var wind = Wind.calm
+    private var windTask: Task<Void, Never>?
+
+    private func startWind() {
+        let wind = wind
+        windTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Double.random(in: 4...wind.lull.lowerBound)))
+            while !Task.isCancelled {
+                for _ in 0..<Int.random(in: wind.gusts) {
+                    playWindGust()
+                    // The next gust rises while this one is still blowing.
+                    try? await Task.sleep(for: .seconds(Double.random(in: 1.8...3.8)))
+                    if Task.isCancelled { return }
+                }
+                try? await Task.sleep(for: .seconds(Double.random(in: wind.lull)))
+            }
+        }
+    }
+
+    /// One of three recorded gusts, never one that is still blowing.
+    private func playWindGust() {
+        guard let gust = Self.gusts.filter({ players[$0]?.isPlaying != true }).randomElement() else { return }
+        play(gust, volume: Float.random(in: 0.25...0.4))
     }
 
     private func stopLoop(_ name: String) {
@@ -498,8 +542,9 @@ final class SoundService {
     func stopAll() {
         players.values.forEach { $0.stop() }
         loops.keys.forEach(stopLoop)
-        ambience = nil
+        ambience = nil; ambienceRaining = false
         dayTask?.cancel(); dayTask = nil
+        windTask?.cancel(); windTask = nil
         nightTask?.cancel(); nightTask = nil
         stopDrone()
         fireworkTask?.cancel(); fireworkTask = nil

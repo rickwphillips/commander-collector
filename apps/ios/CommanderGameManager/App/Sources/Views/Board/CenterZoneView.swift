@@ -258,13 +258,16 @@ struct CenterZoneView: View {
         .padding(6)
     }
 
-    /// DAY or NIGHT in words under the turn, while it is one of them:
+    private var raining: Bool { session.isRaining(always: settings.alwaysRainy) }
+
+    /// DAY or NIGHT (RAINY DAY, RAINY NIGHT) in words under the turn, while it is one of them:
     /// outlined like the Next Turn button, yellow by day and purple by night.
     /// It sits inside each turn block, so it turns to face that side.
     @ViewBuilder private func dayNightLabel(size: CGFloat) -> some View {
         if let phase = state.dayNight {
             let color = phase == .day ? Theme.daySun : Theme.nightPurple
-            Text(phase == .day ? "DAY" : "NIGHT")
+            Text((raining ? "RAINY " : "") + (phase == .day ? "DAY" : "NIGHT"))
+                .lineLimit(1).fixedSize()
                 .font(.system(size: size, weight: .heavy)).kerning(1.5)
                 .foregroundStyle(color)
                 .padding(.horizontal, size * 0.7).padding(.vertical, size * 0.25)
@@ -275,7 +278,7 @@ struct CenterZoneView: View {
     }
 
     private var dayNightButton: some View {
-        DayNightButton(phase: state.dayNight) { session.dispatch(.setDayNight($0)) }
+        DayNightButton(phase: state.dayNight, raining: raining) { session.dispatch(.setDayNight($0)) }
     }
 
     /// Ask / restore the Rules Guru: tinted while a chat is minimised,
@@ -384,6 +387,11 @@ struct CenterZoneView: View {
     private func settingSwitches(scale: Double) -> some View {
         HStack(spacing: 16 * scale) {
             SettingSwitch("Bugs", id: "bugsToggle", scale: scale, isOn: Binding(get: { settings.bugsEnabled }, set: { settings.bugsEnabled = $0 }))
+            SettingSwitch("Always Rainy", id: "rainToggle", scale: scale, isOn: Binding(get: { settings.alwaysRainy }, set: { on in
+                settings.alwaysRainy = on
+                // Off means dry now, even if this day or night had come up rainy.
+                if !on { session.clearRain() }
+            }))
             SettingSwitch("Timer", id: "timerToggle", scale: scale, isOn: Binding(get: { state.turnTimerSeconds > 0 }, set: { on in
                 let secs = on ? (settings.turnTimerSeconds > 0 ? settings.turnTimerSeconds : 300) : 0
                 session.setTurnTimer(seconds: secs)

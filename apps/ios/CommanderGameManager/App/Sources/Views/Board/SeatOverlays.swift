@@ -367,19 +367,26 @@ struct CommanderSnapshotOverlay: View {
                 if !dealtRows.isEmpty { Text("CMD DEALT").font(.system(size: sizes.label, weight: .semibold)).kerning(0.5).foregroundStyle(.tertiary) }
                 ForEach(dealtRows, id: \.idx) { row in
                     let tgt = state.players[row.idx]
-                    HStack(spacing: 10) {
+                    HStack(spacing: 0) {
                         CommanderArt(name: tgt.commander.name, height: 30).opacity(0.75)
                             .onTapGesture { overlay = .preview(name: tgt.commander.name, back: self.current) }
-                        Text(state.headName(row.idx)).font(.system(size: sizes.source)).foregroundStyle(.secondary).lineLimit(1)
-                            .accessibilityIdentifier("snapshotRow-\(row.idx)")
-                        Spacer()
-                        Text(src.partner != nil ? "\(row.dmg.fromCommander)/\(row.dmg.fromPartner)" : "\(row.dmg.fromCommander)")
-                            .font(.system(size: sizes.source, weight: .bold))
-                            .foregroundStyle(row.dmg.fromCommander >= 21 || row.dmg.fromPartner >= 21 ? Theme.danger : .primary)
+                        // Its own tap area: with the tap on the whole row, the
+                        // small art button's touch margin takes taps on the name.
+                        HStack(spacing: 10) {
+                            Text(state.headName(row.idx)).font(.system(size: sizes.source)).foregroundStyle(.secondary).lineLimit(1)
+                                .accessibilityIdentifier("snapshotRow-\(row.idx)")
+                            Spacer()
+                            Text(src.partner != nil ? "\(row.dmg.fromCommander)/\(row.dmg.fromPartner)" : "\(row.dmg.fromCommander)")
+                                .font(.system(size: sizes.source, weight: .bold))
+                                .foregroundStyle(row.dmg.fromCommander >= 21 || row.dmg.fromPartner >= 21 ? Theme.danger : .primary)
+                        }
+                        .padding(.leading, 10)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture { overlay = .snapshot(sourceIdx: row.idx, partner: false) }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 5)
-                    .contentShape(Rectangle())
-                    .onTapGesture { overlay = .snapshot(sourceIdx: row.idx, partner: false) }
                 }
                 Spacer(minLength: 0)
                 if viewerIdx != sourceIdx {

@@ -124,7 +124,7 @@ struct SeatPanel: View {
                 SoundService.shared.setCitysBlessingActive(motion)
             } else if cityBlessingVisible {
                 cityBlessingExiting = true
-                SoundService.shared.setCitysBlessingActive(false)
+                if !session.blessingBoomsContinue { SoundService.shared.setCitysBlessingActive(false) }
                 Task { try? await Task.sleep(for: .milliseconds(3800)); if !player.hasCitysBlessing { cityBlessingVisible = false; cityBlessingExiting = false } }
             }
         }

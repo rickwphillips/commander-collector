@@ -173,7 +173,7 @@ struct TableView: View {
             .environment(\.compactTable, compact)
         }
         .background(Theme.tableBackground(scheme))
-        .overlay { DayNightSky(phase: session.state.dayNight) }
+        .overlay { DayNightSky(phase: session.state.dayNight, raining: raining, lightning: lightning) }
         // An engine rev for whoever just sped up (the fastest, if several did).
         .onChange(of: session.state.players.map(\.speedValue)) { old, new in
             guard session.isPlaying, old.count == new.count else { return }
@@ -211,7 +211,9 @@ struct TableView: View {
             SoundService.shared.setPoisonLevel(session.isPlaying && settings.animationsEnabled ? poison : 0)
         }
         .onChange(of: settings.soundEnabled) { _, _ in applyEffectSounds() }
-        .onChange(of: session.state.dayNight, initial: true) { _, _ in applyAmbience() }
+        .onChange(of: session.state.dayNight) { _, _ in session.rollRain(); applyAmbience() }
+        .onChange(of: raining, initial: true) { _, _ in applyAmbience() }
+        .task(id: raining ? session.state.dayNight : nil) { await storm() }
         .onChange(of: session.isPlaying) { _, _ in applyAmbience() }
         // The effect sounds belong to the effects: Motion off silences them
         // with the visuals, Motion on brings them back.
@@ -251,11 +253,31 @@ struct TableView: View {
         applyAmbience()
     }
 
-    /// Crickets at night, birdsong by day: background sound, so it follows the
+    @State private var lightning: Lightning?
+
+    /// Thunder and lightning for as long as it rains: one strike as the storm
+    /// cloud crosses the table, then one every so often.
+    private func storm() async {
+        lightning = nil
+        guard raining else { return }
+        var wait = 0.5
+        while true {
+            try? await Task.sleep(for: .seconds(wait))
+            if Task.isCancelled { return }
+            let strike = LightningStrike.all.filter { $0.clip != lightning?.strike.clip }.randomElement()!
+            SoundService.shared.playThunder(strike.clip)
+            lightning = Lightning(strike: strike, start: .now)
+            wait = Double.random(in: 25...70)
+        }
+    }
+
+    private var raining: Bool { session.isRaining(always: settings.alwaysRainy) }
+
+    /// Crickets at night, birdsong by day, rain over either: background sound, so it follows the
     /// Sound setting alone and plays with Motion off.
     private func applyAmbience() {
         let phase = settings.soundEnabled && session.isPlaying ? session.state.dayNight : nil
-        SoundService.shared.setAmbience(phase.map { $0 == .night ? "night_crickets" : SoundService.dayAmbience })
+        SoundService.shared.setAmbience(phase.map { $0 == .night ? "night_crickets" : SoundService.dayAmbience }, raining: raining)
     }
 
     /// Seat reveal delay: nil until a first player exists; 0 for every seat on

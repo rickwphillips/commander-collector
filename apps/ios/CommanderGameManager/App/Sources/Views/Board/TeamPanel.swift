@@ -119,7 +119,7 @@ struct TeamPanel: View {
                 SoundService.shared.setCitysBlessingActive(settings.animationsEnabled)
             } else if cityBlessingVisible {
                 cityBlessingExiting = true
-                SoundService.shared.setCitysBlessingActive(false)
+                if !session.blessingBoomsContinue { SoundService.shared.setCitysBlessingActive(false) }
                 Task { try? await Task.sleep(for: .milliseconds(3800)); if !members.contains(where: { state.players[$0].hasCitysBlessing }) { cityBlessingVisible = false; cityBlessingExiting = false } }
             }
         }

@@ -38,6 +38,14 @@ enum DemoMode {
         return nil
         #endif
     }
+    /// `-demoRain`: every day and night that begins is a rainy one.
+    static var forcesRain: Bool {
+        #if DEBUG
+        CommandLine.arguments.contains("-demoRain")
+        #else
+        false
+        #endif
+    }
     /// `-demoEffects` (with `-demoBoard`): every status effect at once, for
     /// side-by-side screenshots against the web board.
     static var wantsEffects: Bool {

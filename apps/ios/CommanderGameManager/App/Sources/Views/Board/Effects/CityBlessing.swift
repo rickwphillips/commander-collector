@@ -321,6 +321,10 @@ struct CityBlessing: View {
             (0.50, -26, 4.38, 2.5, -0.6, 12.0, -3.8), (0.55, -20, 4.18, 3.9, -1.5, 8.0, -6.5), (0.60, -28, 4.44, 2.8, -2.1, 10.5, -0.7), (0.65, -24, 4.08, 3.4, -1.2, 14.0, -4.2),
             (0.37, -18, 4.30, 2.6, -1.7, 9.0, -7.0), (0.48, -16, 4.52, 3.7, -2.7, 11.5, -2.9), (0.57, -18, 4.20, 3.1, -0.4, 7.5, -5.5), (0.63, -15, 4.40, 2.9, -2.0, 12.5, -1.8),
         ]
+        /// The flags are drawn for a seat 300 pt tall (147 pt to the knob). A
+        /// shorter seat scales them down, so they stay at its foot instead of
+        /// covering the life total.
+        var flagScale: CGFloat { min(1, max(0.4, h / 300)) }
         static let stealOrder = [6, 1, 10, 3, 8, 0, 11, 4, 7, 2, 9, 5]
         func flags(_ gc: inout GraphicsContext, home: [(UIImage?, String)], threat: (image: UIImage?, name: String, count: Int)?) {
             let opacity = exitFade(delay: 0, dur: 1.1)
@@ -329,7 +333,7 @@ struct CityBlessing: View {
             let stolen = Set(Self.stealOrder.prefix(threat?.count ?? 0))
             for (i, cfg) in Self.flagConfigs.enumerated() where age > cfg.rise {
                 let riseT = Self.easeOut(min((age - cfg.rise) / 1.4, 1))
-                let riseY = 220 * (1 - riseT)
+                let riseY = 220 * (1 - riseT) * flagScale
                 let riseA = min(riseT / 0.6, 1)
                 let drift = Self.key(((age - cfg.driftOff) / cfg.driftDur).truncatingRemainder(dividingBy: 1), [(0, 0), (0.22, 18), (0.45, -10), (0.68, 24), (0.85, -6), (1, 0)])
                 let wiggleP = ((age - cfg.wiggleOff) / cfg.wiggleDur).truncatingRemainder(dividingBy: 1)
@@ -339,10 +343,11 @@ struct CityBlessing: View {
                 let flagH = Self.key(wiggleP, [(0, 42), (0.08, 45), (0.12, 39), (0.16, 44), (0.2, 40), (0.24, 43), (0.32, 42), (0.5, 48), (0.58, 42), (0.63, 44), (0.67, 40), (0.71, 43), (0.83, 42), (0.94, 46), (1, 48)])
                 let isThreat = stolen.contains(i)
                 let (image, name) = isThreat ? (threat?.image, threat?.name ?? "") : home[i % home.count]
-                let base = CGPoint(x: w * cfg.left + march + drift, y: h - cfg.bottom + riseY)
+                let base = CGPoint(x: w * cfg.left + march + drift * flagScale, y: h - cfg.bottom * flagScale + riseY)
                 gc.drawLayer { layer in
                     layer.opacity = opacity * riseA
                     layer.translateBy(x: base.x, y: base.y)
+                    layer.scaleBy(x: flagScale, y: flagScale)
                     // Mirrored (web scaleX(-1)): the flag flies to the left of the pole.
                     layer.rotate(by: .degrees(-angle))
                     // Pole and knob.

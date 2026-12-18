@@ -492,6 +492,42 @@ final class BoardFlowUITests: XCTestCase {
     }
 
 
+    /// A rainy day or night says so on the label under the turn, and the
+    /// Always Rainy switch starts and stops the rain at once.
+    func testRainyDayAndNight() {
+        func shot(_ name: String) {
+            let a = XCTAttachment(screenshot: app.screenshot())
+            a.name = name; a.lifetime = .keepAlways
+            add(a)
+        }
+        func label(_ text: String, line: UInt = #line) {
+            XCTAssertTrue(expect(waitFor("dayNightLabel"), "label == '\(text)'", timeout: 5), "expected \(text)", line: line)
+        }
+        func setAlwaysRainy(_ on: Bool) {
+            waitFor("openSettings").tap()
+            let sw = app.switches["rainToggle"].firstMatch
+            XCTAssertTrue(sw.waitForExistence(timeout: 5))
+            if (sw.value as? String) != (on ? "1" : "0") { flip(sw) }
+            XCTAssertTrue(expect(sw, "value == '\(on ? 1 : 0)'", timeout: 3))
+            shot("settings-rain-\(on)")
+            el("closeOverlay").tap()
+        }
+        // The setting persists between launches: start from off.
+        launch(["-demoBoard"])
+        setAlwaysRainy(false)
+        launch(["-demoBoard", "-demoRain"])
+        waitFor("dayNight").tap()
+        label("RAINY DAY")
+        sleep(4); shot("rainy-day")
+        waitFor("dayNight").tap()
+        label("RAINY NIGHT")
+        sleep(4); shot("rainy-night")
+        setAlwaysRainy(true)
+        label("RAINY NIGHT")
+        setAlwaysRainy(false)
+        label("NIGHT")
+    }
+
     func testTwoHeadedGiantBoard() {
         launch(["-demo2hg"])
         waitFor("nextTurn")

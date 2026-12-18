@@ -19,6 +19,8 @@ final class GameSettingsStore {
     var animationsEnabled: Bool { didSet { save() } }
     /// Local only: whether the board bug may visit. It also needs Motion on.
     var bugsEnabled: Bool { didSet { save() } }
+    /// Local only: every day and night is a rainy one, not just the odd one.
+    var alwaysRainy: Bool { didSet { save() } }
     /// Local only: a four-player free-for-all seats two players along each
     /// long edge (as Two-Headed Giant does) instead of one on every side.
     var pairedSeating: Bool { didSet { save() } }
@@ -57,6 +59,7 @@ final class GameSettingsStore {
         darkMode = defaults.object(forKey: "settings.dark") as? Bool ?? true
         animationsEnabled = defaults.object(forKey: "settings.motion") as? Bool ?? true
         bugsEnabled = defaults.object(forKey: "settings.bugs") as? Bool ?? true
+        alwaysRainy = defaults.bool(forKey: "settings.alwaysRainy")
         pairedSeating = defaults.bool(forKey: "settings.pairedSeating")
         showPlayerNamesInCmdDamage = Set(defaults.stringArray(forKey: "settings.cmdShowPlayer") ?? [])
         loaded = true
@@ -72,6 +75,7 @@ final class GameSettingsStore {
         defaults.set(darkMode, forKey: "settings.dark")
         defaults.set(animationsEnabled, forKey: "settings.motion")
         defaults.set(bugsEnabled, forKey: "settings.bugs")
+        defaults.set(alwaysRainy, forKey: "settings.alwaysRainy")
         defaults.set(pairedSeating, forKey: "settings.pairedSeating")
         defaults.set(Array(showPlayerNamesInCmdDamage), forKey: "settings.cmdShowPlayer")
     }

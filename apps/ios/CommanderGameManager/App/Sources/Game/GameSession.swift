@@ -50,11 +50,26 @@ final class GameSession {
         previousTurnSignal += 1
     }
 
+    /// Whether the current day or night came up rainy. Only weather: it is not
+    /// part of the game state, so it is neither logged, saved nor undone.
+    private(set) var rainRolled = DemoMode.forcesRain
+    private static let rainChance = 0.15
+    /// Rolled each time it becomes day or night.
+    func rollRain() { rainRolled = DemoMode.forcesRain || Double.random(in: 0..<1) < Self.rainChance }
+    /// Stops a shower that came up by chance.
+    func clearRain() { rainRolled = false }
+    /// Rain needs a day or a night to fall in. `always` is the player's setting.
+    func isRaining(always: Bool) -> Bool { state.dayNight != nil && (always || rainRolled) }
+
     /// Remote mode (a phone at a seat): events go to the table over the local
     /// link instead of the reducer, and the state arrives back from the host.
     private var remoteTransport: ((LiveGameEvent.Kind) -> Void)?
     private(set) var remoteSeat: String?
     var isRemote: Bool { remoteTransport != nil }
+    /// The firework booms are shared by the whole table: one player losing the
+    /// City's Blessing must not silence them while another still has it. A
+    /// phone's remote view shows a single seat, so there they end with it.
+    var blessingBoomsContinue: Bool { !isRemote && state.players.contains { $0.hasCitysBlessing } }
 
     /// Host side: called after every change so the table can push the state
     /// to connected phones.
