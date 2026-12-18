@@ -17,6 +17,11 @@ final class SoundService {
     private var engine: AVAudioEngine?
     private var droneNodes: [AVAudioNode] = []
     private var fireworkTask: Task<Void, Never>?
+    /// Synthesised sounds that come out the same every time are rendered once
+    /// and kept: the firework boom (its loudness is set on the player) and the
+    /// drawer slide in each direction.
+    private var boomBuffer: AVAudioPCMBuffer?
+    private var drawerBuffers: [Bool: AVAudioPCMBuffer] = [:]
 
     private init() {
         try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
@@ -115,6 +120,7 @@ final class SoundService {
     /// rises in pitch as the drawer opens and falls as it closes.
     func playDrawerSlide(opening: Bool) {
         guard enabled else { return }
+        if let cached = drawerBuffers[opening] { playBuffer(cached, format: cached.format); return }
         let sampleRate = 44_100.0
         let duration = 0.16
         let frames = Int(sampleRate * duration)
@@ -136,6 +142,7 @@ final class SoundService {
             let env = sin(u * .pi) * (1 - u * 0.4)
             d[i] = (lp - lp2) * Float(env) * 0.16
         }
+        drawerBuffers[opening] = buffer
         playBuffer(buffer, format: format)
     }
 
@@ -481,6 +488,8 @@ final class SoundService {
         // Quieter on a phone, whose speaker sits right by the players; the
         // bigger launcher booms harder; a boom right after another is softer.
         let gain = Float(UIDevice.current.userInterfaceIdiom == .phone ? 0.22 : 0.45) * Float((0.7 + 0.2 * scale) * attenuation)
+        // Every boom is the same thud; only how loud it is differs.
+        if let cached = boomBuffer { playBuffer(cached, format: cached.format, volume: gain); return }
         // Just the boom: a falling sine thud, no launch hiss.
         let sampleRate = 44_100.0
         let duration = 0.6
@@ -500,17 +509,19 @@ final class SoundService {
                 let env = Float(exp(-bt * 9)) * (bt < 0.006 ? Float(bt / 0.006) : 1)
                 sample += Float(sin(thudPhase * 2 * .pi)) * env * 0.9
             }
-            data[i] = sample * gain
+            data[i] = sample
         }
-        playBuffer(buffer, format: format)
+        boomBuffer = buffer
+        playBuffer(buffer, format: format, volume: gain)
     }
 
     /// Plays one synthesised buffer through the shared engine and detaches
     /// its player when it has finished. `reverb` (0...1 wet mix) sends it
     /// through a large hall; the nodes then linger long enough for the tail.
-    private func playBuffer(_ buffer: AVAudioPCMBuffer, format: AVAudioFormat, reverb: Float? = nil) {
+    private func playBuffer(_ buffer: AVAudioPCMBuffer, format: AVAudioFormat, reverb: Float? = nil, volume: Float = 1) {
         let engine = self.engine ?? AVAudioEngine()
         let player = AVAudioPlayerNode()
+        player.volume = volume
         engine.attach(player)
         var nodes: [AVAudioNode] = [player]
         if let reverb {
