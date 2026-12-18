@@ -179,7 +179,7 @@ struct SeatPanel: View {
             HStack(spacing: 6) {
                 statusIcons(sz)
                 if remoteConnected && !session.isRemote {
-                    Image(systemName: "iphone").font(.system(size: sz.icon * 0.7)).foregroundStyle(.green).symbolEffect(.pulse)
+                    RemoteConnectedIcon(lastCheckin: state.remoteCheckins?[player.position.rawValue], size: sz.icon * 0.7)
                 }
                 Button { withAnimation(.easeOut(duration: 0.15)) { overlay = overlay == .stateMenu ? nil : .stateMenu } } label: {
                     Image(systemName: "plus").font(.system(size: sz.menu, weight: .semibold))

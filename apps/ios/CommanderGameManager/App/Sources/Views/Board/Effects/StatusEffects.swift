@@ -256,3 +256,25 @@ struct XpBadge: View {
         }
     }
 }
+
+// MARK: Phone connected
+
+/// The green phone in a seat's header while a phone is checked in for it.
+/// It reads the clock itself, every few seconds, so it goes out when the
+/// phone stops checking in even if nothing else on the seat changes (a seat
+/// that is not taking its turn is not re-evaluated by the table's tick).
+struct RemoteConnectedIcon: View {
+    /// The seat's last check-in, in milliseconds since 1970 (`remoteCheckins`).
+    let lastCheckin: Double?
+    let size: CGFloat
+    /// Web rule: connected for 20 s after a check-in, so one dropped heartbeat is tolerated.
+    static let staleAfterMillis = 20_000.0
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { ctx in
+            let connected = lastCheckin.map { ctx.date.timeIntervalSince1970 * 1000 - $0 < Self.staleAfterMillis } ?? false
+            Image(systemName: "iphone").font(.system(size: size)).foregroundStyle(.green).symbolEffect(.pulse)
+                .opacity(connected ? 1 : 0)
+        }
+    }
+}

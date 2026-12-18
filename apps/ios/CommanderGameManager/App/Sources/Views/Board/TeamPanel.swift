@@ -164,7 +164,7 @@ struct TeamPanel: View {
                         .background(Capsule().fill(Color.black.opacity(0.55)))
                 }
                 if remoteConnected && !session.isRemote {
-                    Image(systemName: "iphone").font(.system(size: 12)).foregroundStyle(.green).symbolEffect(.pulse)
+                    RemoteConnectedIcon(lastCheckin: state.remoteCheckins?[state.players[primary].position.rawValue], size: 12)
                 }
                 Button { withAnimation(.easeOut(duration: 0.15)) { overlay = overlay == .stateMenu ? nil : .stateMenu } } label: {
                     Image(systemName: "gearshape").font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 28, height: 28).contentShape(Rectangle())
