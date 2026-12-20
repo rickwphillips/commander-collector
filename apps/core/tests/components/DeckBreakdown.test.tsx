@@ -5,7 +5,9 @@ import { DeckBreakdown, type BreakdownCard } from '@/components/DeckBreakdown';
 // ── Mocks ────────────────────────────────────────────────────────────
 
 vi.mock('next/image', () => ({
-  default: (props: Record<string, unknown>) => <img {...props} />,
+  default: (props: Record<string, unknown>) => (
+    <img {...props} src={props.src as string} alt={props.alt as string} />
+  ),
 }));
 
 vi.mock('@/components/ManaSymbol', () => ({

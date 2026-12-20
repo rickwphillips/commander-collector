@@ -11,7 +11,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { goto, apiCall } from './helpers';
+import { goto } from './helpers';
 
 test.describe('Rules Guru — Landing', () => {
   test('/ redirects to /chat/', async ({ page }) => {

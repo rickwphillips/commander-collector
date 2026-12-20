@@ -99,18 +99,6 @@ function getSelectTriggers(labelText: string): HTMLElement[] {
 }
 
 /**
- * Get hidden inputs for MUI Selects by label text (these hold the actual form value).
- */
-function getSelectValues(labelText: string): string[] {
-  const triggers = getSelectTriggers(labelText);
-  return triggers.map((trigger) => {
-    const formControl = trigger.closest('.MuiFormControl-root');
-    const hidden = formControl?.querySelector('input[type="hidden"]') as HTMLInputElement;
-    return hidden?.value ?? '';
-  });
-}
-
-/**
  * Open a MUI Select dropdown by index.
  */
 function openSelect(labelText: string, index = 0): void {
@@ -118,9 +106,6 @@ function openSelect(labelText: string, index = 0): void {
   if (!triggers[index]) throw new Error(`No MUI select found for "${labelText}" at index ${index}. Found ${triggers.length} triggers.`);
   fireEvent.mouseDown(triggers[index]);
 }
-
-// Shared user event instance for select helpers (must not conflict with test-level user)
-const selectUser = userEvent.setup({ delay: null });
 
 /**
  * Pick an option from the currently-open MUI Select listbox.

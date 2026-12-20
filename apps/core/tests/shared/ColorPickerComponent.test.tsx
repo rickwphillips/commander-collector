@@ -3,7 +3,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('next/image', () => ({
-  default: (props: Record<string, unknown>) => <img {...props} />,
+  default: (props: Record<string, unknown>) => (
+    <img {...props} src={props.src as string} alt={props.alt as string} />
+  ),
 }));
 
 import { ColorPicker } from '../../../../packages/shared/src/components/ColorPicker';

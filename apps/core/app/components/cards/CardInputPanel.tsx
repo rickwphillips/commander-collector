@@ -82,8 +82,7 @@ interface ToastState {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const TAB_KEYS = ['lookup', 'import', 'paste', 'scan'] as const;
-type TabKey = typeof TAB_KEYS[number];
+type TabKey = 'lookup' | 'import' | 'paste' | 'scan';
 
 // ── Tab config ────────────────────────────────────────────────────────────────
 
