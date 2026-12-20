@@ -190,14 +190,14 @@ describe('commanderValidator — card count', () => {
     const countViolation = result.violations.find(v => v.rule === 'card_count');
     expect(countViolation).toBeDefined();
     expect(countViolation!.severity).toBe('warning');
-    // Warning alone should not flip legal to false (no errors)
-    // But other violations may exist; check specifically for count
+    expect(countViolation!.message).toMatch(/87/);
+    // A card-count warning alone must not flip legal to false. This is the
+    // claim in the test name, so assert it rather than only computing it.
     const hardErrors = result.violations.filter(
       v => v.severity === 'error' && v.rule !== 'card_count',
     );
-    // If no other violations, legal should be true
-    // Note: commander itself may not be legendary creature in this fixture — it is
-    expect(countViolation!.message).toMatch(/87/);
+    expect(hardErrors).toEqual([]);
+    expect(result.legal).toBe(true);
   });
 });
 
