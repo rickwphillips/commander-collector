@@ -11,8 +11,7 @@
  *  7. Remote never calls updateLiveGame
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, waitFor, act } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, act } from '@testing-library/react';
 import React from 'react';
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────

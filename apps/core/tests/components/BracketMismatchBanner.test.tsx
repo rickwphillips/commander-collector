@@ -4,30 +4,6 @@ import * as apiModule from '@/lib/api';
 import { BracketMismatchBanner } from '@/components/BracketMismatchBanner';
 import { _resetDeckBracketCache } from '@/lib/useDeckBracket';
 
-function mockSlot(bracket: number | null) {
-  if (bracket === null) {
-    vi.spyOn(apiModule.api, 'getDeckProfile').mockResolvedValue({ cards: [] } as never);
-  } else {
-    vi.spyOn(apiModule.api, 'getDeckProfile').mockResolvedValue({
-      cards: [{ card_name: 'Sol Ring', quantity: 1 }],
-    } as never);
-    vi.spyOn(apiModule.api, 'scoreDeck').mockResolvedValue({
-      band: 'high',
-      data: {
-        bracket,
-        bracket_name: `Bracket ${bracket}`,
-        strength_score: 1.0,
-        signals: [],
-        warnings: [],
-        color_identity: [],
-        missing: [],
-      },
-      sources: [],
-      caveats: [],
-    } as never);
-  }
-}
-
 function mockSlots(brackets: (number | null)[]) {
   const profileMock = vi.spyOn(apiModule.api, 'getDeckProfile');
   const scoreMock = vi.spyOn(apiModule.api, 'scoreDeck');
@@ -47,13 +23,6 @@ function mockSlots(brackets: (number | null)[]) {
   });
 }
 
-const SLOTS_2 = (b1: number, b2: number) => [
-  { deckId: 'a', commander: 'Atraxa', playerName: 'Alice' },
-  { deckId: 'b', commander: 'Ur-Dragon', playerName: 'Bob' },
-  { deckId: undefined },
-  { deckId: undefined },
-].slice(0, 2).map((s, i) => ({ ...s, deckId: ['a', 'b'][i] }));
-
 describe('BracketMismatchBanner', () => {
   beforeEach(() => { vi.clearAllMocks(); _resetDeckBracketCache(); });
   afterEach(() => { vi.restoreAllMocks(); });
@@ -67,7 +36,7 @@ describe('BracketMismatchBanner', () => {
 
   it('renders nothing when spread is below threshold', async () => {
     mockSlots([2, 3]);
-    const { container } = render(
+    render(
       <BracketMismatchBanner
         slots={[
           { deckId: 'a', playerName: 'Alice' },
