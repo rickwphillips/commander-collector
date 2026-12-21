@@ -16,7 +16,7 @@
     "local-stop": "bash ./scripts/stop-dev.sh"
   },
   "devDependencies": {
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.17",
     "vite": "^8.4.1"
   },
   "overrides": {
