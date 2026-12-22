@@ -480,6 +480,20 @@ struct CenterZoneView: View {
 
     private var diceOverlay: some View {
         overlayFrame(title: rollOff.phase == .idle ? "Dice / Flips" : "Roll-Off", onClose: { rollOff.cancel() }) {
+            if compact {
+                diceBody(size: .extraLarge, font: 20)
+            } else {
+                // Large buttons where the centre strip is tall enough for them.
+                ViewThatFits(in: .vertical) {
+                    diceBody(size: .large, font: 17)
+                    diceBody(size: .small, font: 11)
+                }
+            }
+        }
+    }
+
+    private func diceBody(size: ControlSize, font: CGFloat) -> some View {
+        VStack(spacing: 6) {
             ZStack {
                 if rollOff.phase != .idle {
                     RollOffView(model: rollOff)
@@ -487,7 +501,9 @@ struct CenterZoneView: View {
                     DiceResultView(model: dice)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A steady minimum, so the choice of button size does not flip
+            // as a result appears.
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity)
             if rollOff.phase != .idle {
                 HStack(spacing: 6) {
                     Button(rollOff.phase == .result ? "\(rollOff.winnerName) goes first" : "Accept") {
@@ -501,18 +517,18 @@ struct CenterZoneView: View {
                     .accessibilityIdentifier("acceptFirst")
                     Button("Roll Again") { startRoll() }.buttonStyle(.bordered).frame(maxWidth: .infinity).disabled(rollOff.phase != .result)
                 }
-                .controlSize(.small)
+                .controlSize(size).font(.system(size: font))
             } else {
                 HStack(spacing: 6) {
                     Button("−") { dice.count = max(1, dice.count - 1) }.buttonStyle(.bordered)
-                    Text("\(dice.count)").font(.system(size: 14, weight: .bold)).frame(minWidth: 18)
+                    Text("\(dice.count)").font(.system(size: font + 3, weight: .bold)).frame(minWidth: 18)
                     Button("+") { dice.count = min(20, dice.count + 1) }.buttonStyle(.bordered)
                     diceButton("d6", sides: 6)
                     diceButton("d20", sides: 20)
                     diceButton("Flip", sides: nil)
                     if !dice.history.isEmpty { Button("Clear") { dice.history = [] }.foregroundStyle(.secondary) }
                 }
-                .controlSize(.small).font(.system(size: 11))
+                .controlSize(size).font(.system(size: font))
             }
         }
     }
@@ -941,7 +957,11 @@ final class DiceModel {
     var lastDisplay: String? {
         guard let e = history.last else { return nil }
         if let t = e.total { return String(t) }
-        if e.rolls.count == 1 { return e.kind == .coin ? (e.rolls[0] == 1 ? "H" : "T") : String(e.rolls[0]) }
+        if e.rolls.count == 1 { return e.kind == .coin ? (e.rolls[0] == 1 ? "h" : "t") : String(e.rolls[0]) }
+        if e.kind == .coin {
+            let heads = e.rolls.filter { $0 == 1 }.count
+            return "h:\(heads) / t:\(e.rolls.count - heads)"
+        }
         return nil
     }
 

@@ -4,20 +4,22 @@ import CommanderGameKit
 import CommanderAPI
 import OpenAPIRuntime
 
-/// What the end screen froze: the board plus, for a game ended early, the
-/// host's ordering of the seats still alive.
+/// What the end screen froze: the board (with any elimination turns the host
+/// corrected) plus the host's placements, every seat best placed first.
+/// `survivorOrder` is the older form, kept so queued games still decode.
 struct FinishedGame: Codable {
     var state: GameState
     var survivorOrder: [Int]?
+    var placementOrder: [Int]?
 }
 
 extension OutboxGame {
     /// The finished game as JSON; the request body is rebuilt from it at
     /// upload time by GameUploadBuilder.
-    static func make(clientGameId: String, playedAt: Date, state: GameState, survivorOrder: [Int]?, log: [GameLogEvent]) -> OutboxGame {
+    static func make(clientGameId: String, playedAt: Date, state: GameState, placementOrder: [Int]?, log: [GameLogEvent]) -> OutboxGame {
         let encoder = JSONEncoder()
         return OutboxGame(clientGameId: clientGameId, playedAt: playedAt,
-                          payload: (try? encoder.encode(FinishedGame(state: state, survivorOrder: survivorOrder))) ?? Data(),
+                          payload: (try? encoder.encode(FinishedGame(state: state, placementOrder: placementOrder))) ?? Data(),
                           eventLog: (try? encoder.encode(log)) ?? Data())
     }
 }
@@ -49,7 +51,7 @@ enum UploadService {
             let log = try JSONDecoder().decode([GameLogEvent].self, from: game.eventLog)
             let body = try GameUploadBuilder.createGameInput(
                 clientGameId: game.clientGameId, playedAt: game.playedAt, state: finished.state, log: log,
-                survivorOrder: finished.survivorOrder)
+                survivorOrder: finished.survivorOrder, placementOrder: finished.placementOrder)
             let response = try await client.createGame(body: .json(body))
             switch response {
             case .created(let r):

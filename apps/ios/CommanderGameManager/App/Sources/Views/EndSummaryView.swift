@@ -4,8 +4,9 @@ import CommanderGameKit
 
 /// Game over (web `GameEndSummary`): one card per player with their art,
 /// final life, poison and commander damage taken, the placements as the save
-/// will record them (drag to order the survivors when the game was ended
-/// before it was decided), notes, then save for upload or discard.
+/// will record them, notes, then save for upload or discard. The host can
+/// correct the record before it is sent: drag the placements into order, and
+/// step the turn an eliminated player went out on.
 struct EndSummaryView: View {
     @Bindable var session: GameSession
     let onDone: () -> Void
@@ -14,11 +15,27 @@ struct EndSummaryView: View {
     @State private var notes: String = ""
     @State private var confirmDiscard = false
     @State private var queued = false
-    @State private var survivorOrder: [Int] = []
+    /// Standard games: every seat, best placed first.
+    @State private var seatOrder: [Int] = []
+    /// 2HG: the two teams, the winner first.
+    @State private var teamOrder: [Int] = []
+    /// Elimination turns the host corrected, by seat.
+    @State private var outTurns: [Int: Int] = [:]
 
     private var state: GameState { session.state }
     private var undecided: Bool { !state.isTwoHeadedGiant && GameOutcome.activeSeats(state).count > 1 }
-    private var results: [GameOutcome.Result] { GameOutcome.results(state, survivorOrder: undecided ? survivorOrder : nil) }
+    /// The host's placements as a full seat order.
+    private var placementOrder: [Int] {
+        guard state.isTwoHeadedGiant else { return seatOrder }
+        return teamOrder.flatMap { team in state.players.indices.filter { state.players[$0].teamNumber == team } }
+    }
+    /// The board with the corrected elimination turns applied.
+    private var adjusted: GameState {
+        var s = state
+        for (idx, turn) in outTurns where s.players.indices.contains(idx) { s.players[idx].eliminatedTurn = turn }
+        return s
+    }
+    private var results: [GameOutcome.Result] { GameOutcome.results(adjusted, placementOrder: placementOrder) }
 
     var body: some View {
         NavigationStack {
@@ -26,23 +43,35 @@ struct EndSummaryView: View {
                 Section {
                     Text("\(state.turnNumber) turns · Starting life: \(state.startingLife)").foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
-                if undecided {
-                    Section {
-                        ForEach(survivorOrder, id: \.self) { idx in
+                Section {
+                    if state.isTwoHeadedGiant {
+                        ForEach(teamOrder, id: \.self) { team in
+                            HStack {
+                                Text(ordinal((teamOrder.firstIndex(of: team) ?? 0) + 1)).font(.headline).frame(width: 44)
+                                Text(Teams.name(team, teamNames: state.teamNames))
+                                Spacer()
+                                Text(state.players.filter { $0.teamNumber == team }.map(\.playerName).joined(separator: " & ")).foregroundStyle(.secondary)
+                            }
+                            .accessibilityIdentifier("placement-team-\(team)")
+                        }
+                        .onMove { from, to in teamOrder.move(fromOffsets: from, toOffset: to) }
+                    } else {
+                        ForEach(seatOrder, id: \.self) { idx in
                             let p = state.players[idx]
                             HStack {
-                                Text(ordinal((survivorOrder.firstIndex(of: idx) ?? 0) + 1)).font(.headline).frame(width: 44)
+                                Text(ordinal((seatOrder.firstIndex(of: idx) ?? 0) + 1)).font(.headline).frame(width: 44)
                                 Text(p.playerName)
                                 Spacer()
-                                Text("\(p.life) life").foregroundStyle(.secondary)
+                                Text(p.isEliminated ? "out" : "\(p.life) life").foregroundStyle(.secondary)
                             }
+                            .accessibilityIdentifier("placement-\(idx)")
                         }
-                        .onMove { from, to in survivorOrder.move(fromOffsets: from, toOffset: to) }
-                    } header: {
-                        Text("Game ended with \(survivorOrder.count) players alive: drag to order the placements")
+                        .onMove { from, to in seatOrder.move(fromOffsets: from, toOffset: to) }
                     }
-                    .environment(\.editMode, .constant(.active))
+                } header: {
+                    Text(undecided ? "Game ended with \(GameOutcome.activeSeats(state).count) players alive: drag to order the placements" : "Placements: drag to change the order")
                 }
+                .environment(\.editMode, .constant(.active))
                 Section("Result") {
                     ForEach(results, id: \.playerId) { r in
                         if let i = state.players.firstIndex(where: { $0.playerId == r.playerId }) {
@@ -76,7 +105,9 @@ struct EndSummaryView: View {
             .navigationTitle("Game over")
             .onAppear {
                 notes = GameOutcome.cleanNotes(state.notes) ?? ""
-                survivorOrder = GameOutcome.defaultSurvivorOrder(state)
+                let derived = GameOutcome.results(state, survivorOrder: GameOutcome.defaultSurvivorOrder(state)).sorted { $0.finishPosition < $1.finishPosition }
+                seatOrder = derived.compactMap { r in state.players.firstIndex { $0.playerId == r.playerId && $0.deckId == r.deckId } }
+                teamOrder = derived.compactMap(\.teamNumber).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
             }
             .confirmationDialog("Discard this game? It will not be recorded.", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) { session.discard(); onDone() }
@@ -102,7 +133,14 @@ struct EndSummaryView: View {
                     stat("Final life", "\(p.life)")
                     stat("Poison", "\(p.poison)")
                     stat("Cmd dmg taken", "\(taken)")
-                    if let t = result.eliminatedTurn { stat("Eliminated turn", "\(t)") }
+                }
+                // Out of the game and not placed first: the turn it happened is the host's to correct.
+                if p.isEliminated && !first {
+                    let turn = outTurns[idx] ?? p.eliminatedTurn ?? state.turnNumber
+                    Stepper(value: Binding(get: { turn }, set: { outTurns[idx] = $0 }), in: 1...max(state.turnNumber, turn, 1)) {
+                        Text("Eliminated turn \(turn)").font(.subheadline)
+                    }
+                    .accessibilityIdentifier("eliminatedTurn-\(idx)")
                 }
             }
             Spacer()
@@ -124,10 +162,10 @@ struct EndSummaryView: View {
     }
 
     private func queue() {
-        var s = state
+        var s = adjusted
         s.notes = notes
         let game = OutboxGame.make(clientGameId: session.clientGameId, playedAt: session.startedAt, state: s,
-                                   survivorOrder: undecided ? survivorOrder : nil, log: session.log)
+                                   placementOrder: placementOrder, log: session.log)
         context.insert(game)
         try? context.save()
         RematchStore.save(s)

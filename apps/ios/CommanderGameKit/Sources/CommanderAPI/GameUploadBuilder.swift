@@ -15,13 +15,13 @@ public enum GameUploadBuilder {
     }
 
     public static func createGameInput(
-        clientGameId: String, playedAt: Date, state: GameState, log: [GameLogEvent], survivorOrder: [Int]? = nil
+        clientGameId: String, playedAt: Date, state: GameState, log: [GameLogEvent], survivorOrder: [Int]? = nil, placementOrder: [Int]? = nil
     ) throws -> Components.Schemas.CreateGameInput {
         try Components.Schemas.CreateGameInput(
             playedAt: playedAtString(playedAt),
             notes: GameOutcome.cleanNotes(state.notes),
             gameType: .init(rawValue: state.isOneVsOneTwoHeadedGiant ? oneVsOneTwoHeadedGiant : (state.gameType ?? .standard).rawValue),
-            results: GameOutcome.results(state, survivorOrder: survivorOrder).map {
+            results: GameOutcome.results(state, survivorOrder: survivorOrder, placementOrder: placementOrder).map {
                 .init(deckId: $0.deckId, playerId: $0.playerId, finishPosition: $0.finishPosition,
                       eliminatedTurn: $0.eliminatedTurn, teamNumber: $0.teamNumber)
             },

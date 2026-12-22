@@ -65,6 +65,28 @@ final class OutcomeTests: XCTestCase {
         XCTAssertEqual(GameOutcome.results(s).count, 2)
     }
 
+    func testPlacementOrderOverridesTheDerivedOrder() {
+        var s = fourPlayerGame()
+        s = GameReducer.applyEvent(s, LiveGameEvent(seat: "bottom", ts: 1, kind: .eliminate(playerIdx: 3)), now: 0)   // Dave out turn 1
+        let r = GameOutcome.results(s, placementOrder: [2, 3, 0, 1])
+        XCTAssertEqual(r.map(\.playerId), ["p-Carol", "p-Dave", "p-Alice", "p-Bob"])
+        XCTAssertEqual(r.map(\.finishPosition), [1, 2, 3, 4])
+        XCTAssertEqual(r.map(\.eliminatedTurn), [nil, 1, nil, nil])
+        // Placed first, an eliminated seat reports no elimination turn.
+        XCTAssertEqual(GameOutcome.results(s, placementOrder: [3, 0, 1, 2]).map(\.eliminatedTurn), [nil, nil, nil, nil])
+        // Anything but a full ordering of the seats is ignored.
+        XCTAssertEqual(GameOutcome.results(s, placementOrder: [2, 3]), GameOutcome.results(s))
+    }
+
+    func testPlacementOrderPicksTheWinningTeamInTwoHeadedGiant() {
+        var s = GameSetup.seatingState(playerCount: 4, startingLife: 30, turnTimerSeconds: 0, gameType: .twoHeadedGiant)
+        for (i, n) in ["Alice", "Bob", "Carol", "Dave"].enumerated() { s = GameSetup.seating(s, idx: i, seat: seat(n, s.players[i].position)) }
+        s = GameSetup.start(GameSetup.chooseFirstPlayer(s, idx: 2), now: 0)
+        let r = GameOutcome.results(s, placementOrder: [2, 3, 0, 1])
+        XCTAssertEqual(r.map(\.finishPosition), [2, 2, 1, 1])
+        XCTAssertEqual(r.map(\.teamNumber), [1, 1, 2, 2])
+    }
+
     func testCleanNotesStripsKillTags() {
         XCTAssertEqual(GameOutcome.cleanNotes("[cmdkill:2:0] Amy eliminated (turn 6)\nreal note"), "Amy eliminated (turn 6)\nreal note")
         XCTAssertNil(GameOutcome.cleanNotes("[poisonkill:0] "))

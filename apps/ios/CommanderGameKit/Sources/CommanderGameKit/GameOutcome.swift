@@ -45,9 +45,22 @@ public enum GameOutcome {
     /// still alive, best placed first. They take positions 1...k and the
     /// eliminated follow from k+1. Ignored in 2HG, where a team either survived
     /// or did not.
-    public static func results(_ state: GameState, survivorOrder: [Int]? = nil) -> [Result] {
+    ///
+    /// `placementOrder` is the host's own ruling from the end screen: every
+    /// seat, best placed first. It replaces the derived order outright; in 2HG
+    /// the team of its first seat is the winner. An eliminated seat keeps its
+    /// elimination turn unless it was placed first.
+    public static func results(_ state: GameState, survivorOrder: [Int]? = nil, placementOrder: [Int]? = nil) -> [Result] {
+        let placed = placementOrder.flatMap { $0.sorted() == Array(state.players.indices) ? $0 : nil }
+        if let placed, !state.isTwoHeadedGiant {
+            return placed.enumerated().map { i, idx in
+                let p = state.players[idx]
+                return Result(deckId: p.deckId, playerId: p.playerId, finishPosition: i + 1,
+                              eliminatedTurn: i == 0 || !p.isEliminated ? nil : p.eliminatedTurn, teamNumber: nil)
+            }
+        }
         if state.isTwoHeadedGiant {
-            let winningTeam = state.players.first { !$0.isEliminated }?.teamNumber
+            let winningTeam = placed.map { state.players[$0[0]].teamNumber } ?? state.players.first { !$0.isEliminated }?.teamNumber
             return state.players.map { p in
                 let won = p.teamNumber != nil && p.teamNumber == winningTeam
                 return Result(deckId: p.deckId, playerId: p.playerId, finishPosition: won ? 1 : 2,
