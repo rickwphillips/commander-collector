@@ -121,7 +121,7 @@ struct CenterZoneView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!session.allSeatsFilled || rollOff.phase == .rolling || rollOff.phase == .tie)
                 .accessibilityIdentifier("rollForFirst")
-                Button("Pick") { panel = .pick }.buttonStyle(.bordered).frame(width: compact ? 60 : 70)
+                Button { panel = .pick } label: { Text("Pick").lineLimit(1).fixedSize() }.buttonStyle(.bordered).frame(width: compact ? 60 : 70)
                     .disabled(!session.allSeatsFilled || rollOff.phase == .rolling || rollOff.phase == .tie)
                     .accessibilityIdentifier("pickFirst")
             }
@@ -341,7 +341,9 @@ struct CenterZoneView: View {
                 }
                 // The close button's tap area is taller than the row: it must
                 // not push the panel's own buttons off a short centre strip.
-                .frame(height: 18)
+                // A phone's sheet has the room, and keeps the button clear of
+                // the first row below it.
+                .frame(height: compact ? 44 : 18)
                 content()
             }
             .padding(10)
@@ -351,7 +353,21 @@ struct CenterZoneView: View {
 
     private var settingsOverlay: some View {
         overlayFrame(title: "Settings") {
-            VStack(spacing: 8) {
+            if compact {
+                settingsBody(gap: 40, size: .extraLarge, font: 17)
+            } else {
+                // Large buttons where the centre strip is tall enough for them.
+                ViewThatFits(in: .vertical) {
+                    settingsBody(gap: 28, size: .large, font: 15)
+                    settingsBody(gap: 16, size: .regular, font: 13)
+                }
+            }
+        }
+    }
+
+    /// The switches, then the buttons well clear of them: two rows, not one block.
+    private func settingsBody(gap: CGFloat, size: ControlSize, font: CGFloat) -> some View {
+            VStack(spacing: gap) {
                 // One line, whatever the strip's width: the row is tried at
                 // full size first and then at smaller sizes until it fits.
                 ViewThatFits(in: .horizontal) {
@@ -376,14 +392,13 @@ struct CenterZoneView: View {
                         .accessibilityIdentifier("showNames")
                     Button { notesDraft = state.notes; panel = .notes } label: { Label("Notes", systemImage: "note.text").frame(maxWidth: .infinity) }
                         .tint(state.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : .accentColor)
-                    Button { closePanel { showLog = true } } label: { Label("Game Log", systemImage: "list.bullet").frame(maxWidth: .infinity) }
+                    Button { closePanel { showLog = true } } label: { Label("Log", systemImage: "list.bullet").frame(maxWidth: .infinity) }
                     Button { closePanel { confirmRestart = true } } label: { Label("Restart", systemImage: "arrow.counterclockwise").frame(maxWidth: .infinity) }.accessibilityIdentifier("restartGame")
-                    Button(role: .destructive) { closePanel { confirmEnd = true } } label: { Label("End Game", systemImage: "flag.fill").frame(maxWidth: .infinity) }.accessibilityIdentifier("endGame")
+                    Button(role: .destructive) { closePanel { confirmEnd = true } } label: { Label("End", systemImage: "flag.fill").frame(maxWidth: .infinity) }.accessibilityIdentifier("endGame")
                 }
                 // Labels shrink to stay on one line; they never wrap.
-                .buttonStyle(.bordered).controlSize(.small).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.55)
+                .buttonStyle(.bordered).controlSize(size).font(.system(size: font)).lineLimit(1).minimumScaleFactor(0.55)
             }
-        }
     }
 
     /// Every switch on one line, Bugs at the far left.
@@ -505,13 +520,19 @@ struct CenterZoneView: View {
     private func diceButton(_ label: String, sides: Int?) -> some View {
         let kind: DiceModel.Kind = sides == 6 ? .d6 : sides == 20 ? .d20 : .coin
         let isLast = dice.history.last?.kind == kind
-        let display = isLast ? dice.lastDisplay : nil
+        // The result waits for the last die or coin to land, then pops in.
+        let display = isLast && dice.settled ? dice.lastDisplay : nil
         return Button {
             dice.roll(kind)
             if sides == 20 { SoundService.shared.playD20() } else if sides == 6 { SoundService.shared.playD6() }
             session.logDiceRoll(die: dice.history.last?.label ?? label, sides: sides, count: dice.count, rolls: dice.history.last?.rolls ?? [], total: dice.history.last?.total)
         } label: {
-            Text(display.map { sides == nil ? $0 : "total \($0)" } ?? label).fontWeight(isLast ? .black : .regular).frame(maxWidth: .infinity)
+            ZStack {
+                Text(display.map { sides == nil ? $0 : "total \($0)" } ?? label).fontWeight(isLast ? .black : .regular)
+                    .id(display).transition(.scale(scale: 0.3).combined(with: .opacity))
+            }
+            .frame(maxWidth: .infinity)
+            .animation(.spring(duration: 0.3, bounce: 0.5), value: display)
         }
         .accessibilityIdentifier("dice-\(label)")
         .buttonStyle(.bordered)
@@ -913,6 +934,9 @@ final class DiceModel {
     var history: [Entry] = []
     private(set) var rolling: (kind: Kind, rolls: [Int], revealed: [Bool])?
     private var task: Task<Void, Never>?
+
+    /// Every die or coin of the current roll has landed.
+    var settled: Bool { rolling?.revealed.allSatisfy { $0 } ?? true }
 
     var lastDisplay: String? {
         guard let e = history.last else { return nil }

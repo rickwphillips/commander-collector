@@ -384,26 +384,30 @@ struct SeatingPanel: View {
     let teamNumber: Int?
     let onTap: () -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.compactTable) private var compact
 
     private var filled: Bool { GameSetup.isSeatFilled(player) }
 
     var body: some View {
         Button(action: onTap) {
             ZStack(alignment: .topLeading) {
-                VStack(spacing: 4) {
+                // Phone: a seat is short, and a card taller than its seat
+                // pushes the table off the bottom of the screen.
+                VStack(spacing: compact ? 2 : 4) {
                     Text(player.position.label.uppercased()).font(.system(size: 12, weight: .bold)).kerning(1).foregroundStyle(.secondary)
                     if filled {
-                        Text(player.playerName).font(.system(size: 24, weight: .bold))
+                        Text(player.playerName).font(.system(size: compact ? 20 : 24, weight: .bold))
                         Text(player.deckName).font(.headline)
                         Text(player.partner.map { "\(player.commander.name) / \($0.name)" } ?? player.commander.name)
                             .font(.subheadline).foregroundStyle(.secondary)
-                        Text("Tap to edit").font(.caption).foregroundStyle(.tertiary).padding(.top, 2)
+                        if !compact { Text("Tap to edit").font(.caption).foregroundStyle(.tertiary).padding(.top, 2) }
                     } else {
                         Text("Tap to choose player & deck").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .multilineTextAlignment(.center)
+                .lineLimit(compact ? 1 : nil).minimumScaleFactor(compact ? 0.7 : 1)
                 if let teamNumber {
                     Text("TEAM \(teamNumber)").font(.system(size: 10, weight: .bold)).kerning(0.5).foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 2)
@@ -425,6 +429,7 @@ struct TeamSeatingPanel: View {
     let teamNumber: Int
     let onTap: () -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.compactTable) private var compact
 
     private var filled: Bool { !members.isEmpty && members.allSatisfy(GameSetup.isSeatFilled) }
     private var teamColor: Color { teamNumber == 1 ? .accentColor : .purple }
@@ -434,7 +439,7 @@ struct TeamSeatingPanel: View {
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 6) {
                     if filled {
-                        Text(members[0].playerName).font(.system(size: 28, weight: .bold))
+                        Text(members[0].playerName).font(.system(size: compact ? 20 : 28, weight: .bold))
                         HStack(alignment: .top, spacing: 24) {
                             ForEach(Array(members.enumerated()), id: \.offset) { _, p in
                                 VStack(spacing: 2) {
@@ -444,13 +449,14 @@ struct TeamSeatingPanel: View {
                                 }
                             }
                         }
-                        Text("Tap to edit").font(.caption).foregroundStyle(.tertiary).padding(.top, 2)
+                        if !compact { Text("Tap to edit").font(.caption).foregroundStyle(.tertiary).padding(.top, 2) }
                     } else {
                         Text("Tap to choose a player and two decks").font(.system(size: 18, weight: .semibold)).foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .multilineTextAlignment(.center)
+                .lineLimit(compact ? 1 : nil).minimumScaleFactor(compact ? 0.7 : 1)
                 Text("TEAM \(teamNumber)").font(.system(size: 10, weight: .bold)).kerning(0.5).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 4).fill(teamColor))
