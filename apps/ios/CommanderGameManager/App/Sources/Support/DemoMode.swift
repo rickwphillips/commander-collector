@@ -169,12 +169,14 @@ enum DemoMode {
             LiveGameEvent(seat: "host", ts: 4, kind: .toggleMonarch(playerIdx: 2)),
             LiveGameEvent(seat: "host", ts: 5, kind: .passTurn),
         ] + (wantsEffects ? effectEvents : [])
+        // The script is written for four seats; a smaller table skips it.
+        let scripted = count >= 4 ? events : []
         var log = [GameLog.gameStartedEvent(s)]
-        for e in events {
+        for e in scripted {
             let next = GameReducer.applyEvent(s, e)
             log += GameLog.diff(s, next)
             s = next
         }
-        return ActiveGame(clientGameId: UUID().uuidString.lowercased(), startedAt: .now, initialState: initial, events: events, log: log, state: s)
+        return ActiveGame(clientGameId: UUID().uuidString.lowercased(), startedAt: .now, initialState: initial, events: scripted, log: log, state: s)
     }
 }

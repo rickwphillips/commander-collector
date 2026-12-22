@@ -339,6 +339,9 @@ struct CenterZoneView: View {
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityIdentifier("closeOverlay")
                 }
+                // The close button's tap area is taller than the row: it must
+                // not push the panel's own buttons off a short centre strip.
+                .frame(height: 18)
                 content()
             }
             .padding(10)

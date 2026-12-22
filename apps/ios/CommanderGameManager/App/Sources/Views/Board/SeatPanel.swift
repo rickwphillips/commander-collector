@@ -341,7 +341,7 @@ struct SeatPanel: View {
         // header (about 54 pt) or a thin side seat cuts the buttons off.
         let fitsStack = (sz.panelHeight - 54 - 10 - 50 - 16) / 1.2
         let fitsColumn = (width - 16) / (digits * 0.7)
-        let fontSize = compact ? max(24, min(grown, sz.panelHeight * 0.42, fitsWidth)) : max(34, min(grown, fitsStack, fitsColumn))
+        let fontSize = (compact ? max(24, min(grown, sz.panelHeight * 0.42, fitsWidth)) : max(34, min(grown, fitsStack, fitsColumn))).rounded(.down)
         let lost = Theme.lostRatio(player.life, startingLife: state.startingLife)
         let lifeButton = StepperSize(buttonFont: sz.lifeBtn, buttonWidth: buttonW, buttonHeight: compact ? 48 : 50)
         let dec = StepButton(symbol: "minus", size: lifeButton, id: "s\(idx)-life-dec") { session.dispatch(.lifeChange(playerIdx: idx, delta: $0 ? -5 : -1)) }
@@ -600,6 +600,9 @@ struct LifeNumber: View {
             let sizzle = Double(min(energy - 5, 10)) * 0.2
             Text("\(value)")
                 .font(.system(size: fontSize, weight: .black).monospacedDigit())
+                // A frame rounded to the pixel can come up a hair short of the
+                // digits: shrink them a touch then, never an ellipsis.
+                .lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(damageFlash > 0 ? Color(red: 0.9, green: 0, blue: 0) : (color ?? .accentColor))
                 .shadow(color: damageFlash > 0 ? Color(red: 0.86, green: 0, blue: 0).opacity(0.9) : energetic ? Theme.energyCyan.opacity(0.6 + 0.4 * sin(t * 3)) : .clear,
                         radius: damageFlash > 0 ? 24 : energetic ? 10 + 10 * (sin(t * 3) + 1) : 0)
